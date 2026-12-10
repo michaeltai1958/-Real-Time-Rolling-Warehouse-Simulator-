@@ -545,6 +545,14 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <div class="form-label">
+            <span>預設開單價格（留空＝市價成交）</span>
+            <button style="padding:1px 6px;font-size:11px;" onclick="fillCurrentEntryPrice()">帶入現價</button>
+          </div>
+          <input type="number" id="entryPriceInput" step="any" placeholder="留空則以當前現價成交，或輸入指定價格" />
+        </div>
+
         <div class="btn-grid-2">
           <button class="btn-long" onclick="openPosition('LONG')">開多 (Long)</button>
           <button class="btn-short" onclick="openPosition('SHORT')">開空 (Short)</button>
@@ -1731,6 +1739,13 @@
       updateUI();
     }
 
+    function fillCurrentEntryPrice() {
+      const inp = document.getElementById('entryPriceInput');
+      if (inp && state.currentPrice > 0) {
+        inp.value = Number(state.currentPrice).toFixed(getMeta().decimals);
+      }
+    }
+
     function openPosition(side) {
       if (!state.currentPrice) return;
       if (state.posSide && state.posSymbol && state.posSymbol !== state.symbol) {
@@ -1742,6 +1757,10 @@
         return;
       }
 
+      const rawPreset = parseFloat(document.getElementById('entryPriceInput')?.value);
+      const hasPreset = !isNaN(rawPreset) && rawPreset > 0;
+      const execPrice = hasPreset ? rawPreset : state.currentPrice;
+
       const avail = state.balance - state.usedMargin;
       const marginToUse = avail * (state.marginPct / 100);
       if (marginToUse < 10) {
@@ -1752,16 +1771,16 @@
       const notional = marginToUse * state.leverage;
       const fee = notional * TAKER_FEE;
       const netMargin = marginToUse - fee;
-      const addQty = (netMargin * state.leverage) / state.currentPrice;
+      const addQty = (netMargin * state.leverage) / execPrice;
 
       if (!state.posSide) {
         state.posSide = side;
         state.posSymbol = state.symbol;
         state.posQty = addQty;
-        state.entryPrice = state.currentPrice;
+        state.entryPrice = execPrice;
         state.usedMargin = netMargin;
       } else {
-        const totalCost = state.entryPrice * state.posQty + state.currentPrice * addQty;
+        const totalCost = state.entryPrice * state.posQty + execPrice * addQty;
         state.posQty += addQty;
         state.entryPrice = totalCost / state.posQty;
         state.usedMargin += netMargin;
@@ -1774,7 +1793,7 @@
       state.tpPrice = tpPx;
       state.slPrice = slPx;
 
-      addLog('首單/加倉', side, state.currentPrice, addQty, netMargin, fee, 0);
+      addLog(hasPreset ? '預設價開倉' : '首單/加倉', side, execPrice, addQty, netMargin, fee, 0);
       onTpSlInputChange();
       updateUI();
       drawChart();
