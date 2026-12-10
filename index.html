@@ -194,6 +194,19 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      transition: all 0.18s ease;
+    }
+    .chart-box.expanded {
+      position: fixed;
+      inset: 10px;
+      z-index: 9999;
+      border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .chart-box.expanded .canvas-wrap {
+      flex: 1;
+      height: auto;
+      min-height: 420px;
     }
     .chart-toolbar {
       display: flex;
@@ -451,7 +464,7 @@
     </div>
 
     <div class="workspace">
-      <div class="chart-box">
+      <div class="chart-box" id="chartBox">
         <div class="chart-toolbar">
           <div class="ema-legend">
             <span><strong style="color:#ff3b30;">━</strong> EMA 20</span>
@@ -463,8 +476,7 @@
           </div>
 
           <div class="controls-row">
-            <button onclick="zoomHorizontal(-1)" title="放大 K 線">＋放大</button>
-            <button onclick="zoomHorizontal(1)" title="縮小 K 線">－縮小</button>
+            <button id="expandChartBtn" onclick="toggleChartExpand()" title="放大/縮小整個盤面視窗 (ESC 亦可縮小)">⛶ 放大</button>
             <div class="controls-row" id="replayControls" style="display:none;">
               <button id="playPauseBtn" onclick="togglePlay()">▶ 自動播放</button>
               <button onclick="stepForward()">+1 步進</button>
@@ -688,7 +700,8 @@
       dragStartY: 0,
       dragStartPanBars: 0,
       dragStartYPan: 0,
-      dragStartYZoom: 1.0
+      dragStartYZoom: 1.0,
+      isExpanded: false
     };
 
     const canvas = document.getElementById('klineCanvas');
@@ -713,6 +726,22 @@
     function cssVar(name) {
       return getComputedStyle(document.body).getPropertyValue(name).trim();
     }
+
+    function toggleChartExpand() {
+      state.isExpanded = !state.isExpanded;
+      const box = document.getElementById('chartBox');
+      const btn = document.getElementById('expandChartBtn');
+      if (box) box.classList.toggle('expanded', state.isExpanded);
+      if (btn) btn.textContent = state.isExpanded ? '✕ 縮小' : '⛶ 放大';
+      document.body.style.overflow = state.isExpanded ? 'hidden' : '';
+      setTimeout(resizeCanvas, 30);
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && state.isExpanded) {
+        toggleChartExpand();
+      }
+    });
 
     function toggleTheme() {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
@@ -1407,7 +1436,7 @@
       return m[tf] || '15';
     }
 
-    async function fetchKlines(sym, tf, limit = 350) {
+    async function fetchKlines(sym, tf, limit = 1000) {
       const badge = document.getElementById('connBadge');
 
       const binanceUrls = [
@@ -1504,7 +1533,7 @@
       document.getElementById('mPriceLabel').textContent = `當前 ${meta.coin} 價格`;
       document.getElementById('mPosLabel').textContent = `持倉方向 / 規模 (${state.posSymbol ? getMeta(state.posSymbol).coin : meta.coin})`;
 
-      const candles = await fetchKlines(state.symbol, state.timeframe, 350);
+      const candles = await fetchKlines(state.symbol, state.timeframe, 1000);
       state.allCandles = candles;
       resetView();
 
@@ -1530,6 +1559,9 @@
     function startLiveLoop() {
       const symAtStart = state.symbol;
       const meta = getMeta(symAtStart);
+      const tfSecondsMap = { '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '6h': 21600 };
+      const tfSec = tfSecondsMap[state.timeframe] || 900;
+
       state.liveTimer = setInterval(async () => {
         if (state.mode !== 'live' || state.symbol !== symAtStart || !state.allCandles.length) return;
         const livePrice = await fetchLiveTicker(symAtStart);
@@ -1537,11 +1569,27 @@
         const jitter = (Math.random() - 0.5) * meta.step * 0.08;
         const nextPrice = livePrice ?? Math.max(meta.fallbackPrice * 0.02, last.close + jitter);
 
-        last.close = nextPrice;
-        last.high = Math.max(last.high, nextPrice);
-        last.low = Math.min(last.low, nextPrice);
+        const nowSec = Math.floor(Date.now() / 1000);
+        const currentBucket = Math.floor(nowSec / tfSec) * tfSec;
+        const lastBucket = Math.floor(last.time / tfSec) * tfSec;
 
-        onPriceTick(nextPrice, formatTime(Math.floor(Date.now() / 1000)) + ' (即時)');
+        if (currentBucket > lastBucket) {
+          state.allCandles.push({
+            time: currentBucket,
+            open: last.close,
+            high: Math.max(last.close, nextPrice),
+            low: Math.min(last.close, nextPrice),
+            close: nextPrice
+          });
+          if (state.allCandles.length > 500) state.allCandles.shift();
+          state.visibleCandles = state.allCandles;
+        } else {
+          last.close = nextPrice;
+          last.high = Math.max(last.high, nextPrice);
+          last.low = Math.min(last.low, nextPrice);
+        }
+
+        onPriceTick(nextPrice, formatTime(nowSec) + ' (即時)');
         updateStrategySidebar();
         drawChart();
       }, 2500);
