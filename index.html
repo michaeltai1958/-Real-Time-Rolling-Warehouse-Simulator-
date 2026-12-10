@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>實戰滾倉模擬練習器 V6 (32幣種 + 代幣化美股 + POI / ICT+SMC 進場提示)</title>
+  <title>實戰滾倉模擬練習器 V4 (32標的 + TP/SL + EMA20/SMA20 + 日夜雙模式)</title>
   <style>
     :root {
       --bg: #000000;
@@ -18,6 +18,29 @@
       --red-bg: rgba(255, 59, 48, 0.14);
       --yellow: #ffd60a;
       --blue: #2997ff;
+      --chart-bg: #000000;
+      --grid-line: #141923;
+      --axis-text: #9ba3af;
+      --hud-bg: rgba(13, 17, 23, 0.88);
+    }
+
+    body.light-mode {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --green: #00a846;
+      --green-bg: rgba(0, 168, 70, 0.12);
+      --red: #e53935;
+      --red-bg: rgba(229, 57, 53, 0.12);
+      --yellow: #d97706;
+      --blue: #2563eb;
+      --chart-bg: #ffffff;
+      --grid-line: #e2e8f0;
+      --axis-text: #475569;
+      --hud-bg: rgba(255, 255, 255, 0.90);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,36 +48,37 @@
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
-      line-height: 1.65;
-      padding: 16px;
+      line-height: 1.55;
+      padding: 14px;
+      transition: background 0.2s, color 0.2s;
     }
 
     .container {
-      max-width: 1460px;
+      max-width: 1520px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .topbar {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 18px;
+      padding: 12px 16px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .title-group h1 {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 700;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
     }
     .subtitle {
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--muted);
     }
     .badge {
@@ -77,44 +101,43 @@
     .controls-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
       align-items: center;
     }
 
-    button, select {
+    button, select, input[type="number"] {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 7px 12px;
+      padding: 6px 10px;
       font-size: 13px;
-      cursor: pointer;
       transition: 0.15s;
     }
-    button:hover, select:hover { border-color: #4b5563; }
+    button, select { cursor: pointer; }
+    button:hover, select:hover, input[type="number"]:hover { border-color: #64748b; }
     button.active {
       background: var(--blue);
       border-color: var(--blue);
-      color: #fff;
+      color: #ffffff;
       font-weight: 600;
     }
     select.sym-select {
-      background: #111827;
-      border-color: #3b82f6;
+      border-color: var(--blue);
       font-weight: 700;
-      min-width: 175px;
+      min-width: 170px;
     }
     button.btn-long {
-      background: var(--green);
-      border-color: var(--green);
-      color: #000;
+      background: #00c853;
+      border-color: #00c853;
+      color: #000000;
       font-weight: 700;
     }
     button.btn-long:hover { opacity: 0.9; }
     button.btn-short {
-      background: var(--red);
-      border-color: var(--red);
-      color: #fff;
+      background: #ff3b30;
+      border-color: #ff3b30;
+      color: #ffffff;
       font-weight: 700;
     }
     button.btn-short:hover { opacity: 0.9; }
@@ -131,22 +154,22 @@
 
     .metrics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 10px;
     }
     .metric-card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 12px 14px;
+      padding: 10px 14px;
     }
     .metric-label {
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .metric-val {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
@@ -156,10 +179,10 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: 1fr 360px;
-      gap: 14px;
+      grid-template-columns: 1fr 375px;
+      gap: 12px;
     }
-    @media (max-width: 1024px) {
+    @media (max-width: 1100px) {
       .workspace { grid-template-columns: 1fr; }
     }
 
@@ -170,7 +193,7 @@
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .chart-toolbar {
       display: flex;
@@ -178,119 +201,149 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
+      font-size: 12.5px;
     }
     .ema-legend {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
       font-size: 12px;
-      color: #e5e7eb;
+      color: var(--text);
       align-items: center;
-    }
-    .poi-swatch {
-      display: inline-block;
-      width: 12px;
-      height: 10px;
-      border-radius: 2px;
-      vertical-align: middle;
-      margin-right: 3px;
     }
     .canvas-wrap {
       position: relative;
       width: 100%;
-      height: 520px;
-      background: #000000;
+      height: 550px;
+      background: var(--chart-bg);
       border-radius: 6px;
-      border: 1px solid #1b222c;
+      border: 1px solid var(--border);
       overflow: hidden;
+      cursor: grab;
+      user-select: none;
+    }
+    .canvas-wrap:active {
+      cursor: grabbing;
     }
     canvas {
       display: block;
       width: 100%;
       height: 100%;
     }
+    .chart-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
 
     .side-panel {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
+      max-height: 760px;
+      overflow-y: auto;
     }
     .section-title {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
-      color: #fff;
+      color: var(--text);
       border-bottom: 1px solid var(--border);
-      padding-bottom: 6px;
+      padding-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     .form-group {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
     .form-label {
       display: flex;
       justify-content: space-between;
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--muted);
     }
     .btn-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      gap: 5px;
     }
     .btn-grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 7px;
     }
     .btn-grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      gap: 5px;
     }
     input[type="range"] {
       width: 100%;
       accent-color: var(--blue);
     }
-    .rule-note {
+
+    .strat-card {
       background: var(--panel-2);
-      border-left: 3px solid var(--yellow);
-      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 11px;
       font-size: 12.5px;
-      color: #d1d5db;
-      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .strat-status {
+      font-weight: 700;
+      font-size: 13px;
     }
 
-    .hint { border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 6px; padding: 10px 12px; font-size: 13px; background: var(--panel-2); }
-    .hint.long { border-left-color: var(--green); }
-    .hint.short { border-left-color: var(--red); }
-    .hint.wait { border-left-color: var(--yellow); }
-    .hint-head { font-size: 16px; font-weight: 700; }
-    .hint-row { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
-    .hint-row span { color: var(--muted); }
-    .hint-warn { color: var(--yellow); margin-top: 4px; }
+    .tpsl-row {
+      display: grid;
+      grid-template-columns: 52px 86px 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .tpsl-tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 6px;
+      border-radius: 4px;
+      text-align: center;
+    }
+    .tpsl-tag.tp { background: var(--green-bg); color: var(--green); }
+    .tpsl-tag.sl { background: var(--red-bg); color: var(--red); }
+    .tpsl-preview {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
 
     .log-box {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 12px 16px;
       overflow-x: auto;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 8px;
-      font-size: 13px;
+      margin-top: 6px;
+      font-size: 12.5px;
     }
     th, td {
       text-align: left;
-      padding: 8px 10px;
+      padding: 7px 10px;
       border-bottom: 1px solid var(--border);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -306,7 +359,7 @@
           <span id="pageTitleSym">₿ BTCUSDT</span> 實戰滾倉模擬練習器
           <span id="connBadge" class="badge">連線中...</span>
         </h1>
-        <div class="subtitle" id="barTimeInfo">最新 K 線時間：-- ｜ 手續費 0.05% ｜ 維持保證金率 0.5%</div>
+        <div class="subtitle" id="barTimeInfo">最新時間：-- ｜ 手續費 0.05% ｜ 維持保證金率 0.5%</div>
       </div>
 
       <div class="controls-row">
@@ -355,14 +408,17 @@
 
         <button id="modeLiveBtn" class="active" onclick="switchMode('live')">即時盤面模擬</button>
         <button id="modeReplayBtn" onclick="switchMode('replay')">近期 K 線步進回放</button>
+
         <select id="tfSelect" onchange="changeTimeframe()">
-          <option value="15m">15m</option>
+          <option value="15m" selected>15m</option>
           <option value="30m">30m</option>
-          <option value="1h" selected>1h</option>
+          <option value="1h">1h</option>
           <option value="4h">4h</option>
           <option value="6h">6h</option>
         </select>
-        <button id="poiToggleBtn" class="active" onclick="togglePOI()">POI 區域: 開</button>
+
+        <button id="themeToggleBtn" onclick="toggleTheme()" title="切換白天/黑夜盤面">☀️ 白天模式</button>
+        <button onclick="resetView()" title="恢復自動縮放與最新K線位置">重置視角</button>
         <button onclick="resetAccount()">重置帳戶 ($10,000)</button>
       </div>
     </div>
@@ -398,43 +454,58 @@
       <div class="chart-box">
         <div class="chart-toolbar">
           <div class="ema-legend">
-            <span><strong style="color:#ff3b30;">━</strong> EMA 21 (紅)</span>
-            <span><strong style="color:#2997ff;">━</strong> EMA 55 (藍)</span>
-            <span><strong style="color:#ffffff;">━</strong> EMA 144 (白)</span>
-            <span><span class="poi-swatch" style="background:rgba(0,200,83,0.28);border:1px solid #00c853;"></span>看漲 POI (需求區)</span>
-            <span><span class="poi-swatch" style="background:rgba(255,59,48,0.28);border:1px solid #ff3b30;"></span>看跌 POI (供給區)</span>
-            <span><strong style="color:#ffd60a;">---</strong> 持倉均價</span>
-            <span><strong style="color:#ff3b30;">---</strong> 強平價</span>
-            <span><strong style="color:#00c853;">▲</strong><strong style="color:#ff3b30;">▼</strong> 策略進場記號</span>
+            <span><strong style="color:#ff3b30;">━</strong> EMA 20</span>
+            <span><strong style="color:#2997ff;">━</strong> SMA 20</span>
+            <span id="legendStratTag" style="display:none;color:var(--yellow);font-weight:600;">● 盤面策略圖層已開啟</span>
+            <span><strong style="color:#ffd60a;">---</strong> 均價</span>
+            <span><strong style="color:#00c853;">---</strong> 止盈 TP</span>
+            <span><strong style="color:#ff3b30;">---</strong> 止損 SL / 強平</span>
           </div>
 
-          <div class="controls-row" id="replayControls" style="display:none;">
-            <button id="playPauseBtn" onclick="togglePlay()">▶ 自動播放</button>
-            <button onclick="stepForward()">+1 步進</button>
-            <select id="speedSelect" onchange="updatePlayInterval()">
-              <option value="1200">慢速 (1.2s)</option>
-              <option value="600" selected>中速 (0.6s)</option>
-              <option value="250">快速 (0.25s)</option>
-            </select>
-            <span id="replayProgress" style="font-size:12px;color:var(--muted);">進度: --/--</span>
+          <div class="controls-row">
+            <button onclick="zoomHorizontal(-1)" title="放大 K 線">＋放大</button>
+            <button onclick="zoomHorizontal(1)" title="縮小 K 線">－縮小</button>
+            <div class="controls-row" id="replayControls" style="display:none;">
+              <button id="playPauseBtn" onclick="togglePlay()">▶ 自動播放</button>
+              <button onclick="stepForward()">+1 步進</button>
+              <select id="speedSelect" onchange="updatePlayInterval()">
+                <option value="1200">慢速 (1.2s)</option>
+                <option value="600" selected>中速 (0.6s)</option>
+                <option value="250">快速 (0.25s)</option>
+              </select>
+              <span id="replayProgress" style="font-size:12px;color:var(--muted);">進度: --/--</span>
+            </div>
           </div>
         </div>
+
         <div class="canvas-wrap" id="canvasWrap">
           <canvas id="klineCanvas"></canvas>
+        </div>
+
+        <div class="chart-hint">
+          <span>操作提示：滑鼠滾輪＝左右縮放 K 線 ｜ 按住左鍵拖曳＝上下左右自由移動盤面 ｜ 右側價格軸上下拖曳＝調整垂直高低比例 ｜ 雙擊畫面＝重置視角</span>
+          <span id="viewStatusLabel">視角：自動貼齊最新 K 線</span>
         </div>
       </div>
 
       <div class="side-panel">
-        <div class="section-title">策略提示（只提示，不會自動下單）</div>
-        <select id="strategySelect" onchange="changeStrategy()" aria-label="選擇策略提示">
-          <option value="POI" selected>POI 區進場</option>
-          <option value="ICT">ICT + SMC（掃流動性→MSS→回踩）</option>
-          <option value="OFF">關閉提示，自己判斷</option>
-        </select>
-        <div id="hintBox" class="hint">讀取盤面中...</div>
+        <div class="section-title">
+          <span>策略輔助（側邊常駐・點擊才上圖）</span>
+        </div>
+        <div class="strat-card">
+          <select id="strategySelect" onchange="onSelectStrategy()">
+            <option value="NONE" selected>不選策略（純淨盤面）</option>
+            <option value="EMA_DIR">策略 1：EMA 20 / SMA 20 均線方向</option>
+            <option value="POI">策略 2：POI 供需訂單塊（點擊顯示）</option>
+            <option value="ICT_SMC">策略 3：ICT + SMC（流動性掃蕩與結構轉變）</option>
+          </select>
+          <div class="strat-status" id="stratStatusText">目前未啟用策略圖層，盤面保持純淨。</div>
+          <div style="font-size:12px;color:var(--muted);" id="stratDetailText">
+            選擇任一策略後，對應的訊號標記或區域才會繪製到左側 K 線圖上。
+          </div>
+        </div>
 
         <div class="section-title">1. 首單開倉設定</div>
-
         <div class="form-group">
           <div class="form-label">
             <span>槓桿倍數</span>
@@ -467,26 +538,55 @@
           <button class="btn-short" onclick="openPosition('SHORT')">開空 (Short)</button>
         </div>
 
-        <div class="section-title">2. 浮盈滾倉加碼 (同方向)</div>
+        <div class="section-title">
+          <span>2. 止盈 (TP) 與止損 (SL)</span>
+          <button style="padding:2px 7px;font-size:11.5px;" onclick="clearTpSlInputs()">清除</button>
+        </div>
+        <div class="form-group">
+          <div class="tpsl-row">
+            <span class="tpsl-tag tp">止盈 TP</span>
+            <select id="tpMode" onchange="onTpSlInputChange()">
+              <option value="NONE">不設止盈</option>
+              <option value="PRICE">指定價格</option>
+              <option value="PCT">保證金 %</option>
+              <option value="AMT">獲利金額 $</option>
+            </select>
+            <input type="number" id="tpValue" step="any" placeholder="輸入數值" oninput="onTpSlInputChange()" />
+          </div>
+          <div class="tpsl-preview">
+            <span id="tpPreviewText">預估止盈觸發價：--</span>
+            <span id="tpEstPnlText" class="pos-green">--</span>
+          </div>
+
+          <div class="tpsl-row" style="margin-top:4px;">
+            <span class="tpsl-tag sl">止損 SL</span>
+            <select id="slMode" onchange="onTpSlInputChange()">
+              <option value="NONE">不設止損</option>
+              <option value="PRICE">指定價格</option>
+              <option value="PCT">保證金 %</option>
+              <option value="AMT">虧損金額 $</option>
+            </select>
+            <input type="number" id="slValue" step="any" placeholder="輸入數值" oninput="onTpSlInputChange()" />
+          </div>
+          <div class="tpsl-preview">
+            <span id="slPreviewText">預估止損觸發價：--</span>
+            <span id="slEstPnlText" class="pos-red">--</span>
+          </div>
+
+          <button id="applyTpSlBtn" style="margin-top:4px;" onclick="applyTpSlToPosition()">套用 TP / SL 到目前持倉</button>
+        </div>
+
+        <div class="section-title">3. 浮盈滾倉加碼 (同方向)</div>
         <div class="btn-grid-3">
           <button id="roll25" class="btn-roll" disabled onclick="rollPosition(0.25)">滾倉 25%</button>
           <button id="roll50" class="btn-roll" disabled onclick="rollPosition(0.50)">滾倉 50%</button>
           <button id="roll100" class="btn-roll" disabled onclick="rollPosition(1.00)">滾倉 100%</button>
         </div>
 
-        <div class="section-title">3. 倉位管理</div>
+        <div class="section-title">4. 倉位管理</div>
         <div class="btn-grid-2">
           <button onclick="closeHalf()">平倉 50% 鎖利</button>
           <button class="btn-short" onclick="closeAll('手動全部平倉')">全部平倉</button>
-        </div>
-
-        <div class="rule-note">
-          <strong>POI + 滾倉實戰節奏：</strong><br />
-          • 提示用來練紀律，不是穩賺訊號：BTC/ETH/SOL 近三年回測，單靠 POI 進場大約打平或小賠。<br />
-          • ICT+SMC 掃轉回進：同期回測 1h 勝率約 28%，靠一次賺 2 倍以上打平多次小停損；15m 和 4h 沒有優勢，新手先練 1h。<br />
-          • 價格回踩未失效的 <strong>看漲/看跌 POI 區域</strong> 並站穩均線時建立首單。<br />
-          • 脫離成本區出現浮盈後再用「浮盈滾倉」加碼；加碼後留意<strong>黃色均價線</strong>與<strong>紅色強平線</strong>是否過於貼近現價。<br />
-          • 代幣化美股與部分小幣若 Binance 無合約報價，系統會自動切換 Bybit；都沒有時改用「模擬行情」，那是亂數產生的假 K 線，只能練操作。
         </div>
       </div>
     </div>
@@ -516,52 +616,48 @@
     const INITIAL_BALANCE = 10000;
     const TAKER_FEE = 0.0005;
     const MAINT_MARGIN = 0.005;
-    const TF_SEC = { '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '6h': 21600 };
 
     const SYMBOL_META = {
-      BTCUSDT:   { coin: 'BTC',   icon: '₿', fallbackPrice: 92000,   step: 650,    decimals: 1, qtyDec: 4 },
-      ETHUSDT:   { coin: 'ETH',   icon: 'Ξ', fallbackPrice: 3150,    step: 45,     decimals: 2, qtyDec: 4 },
-      SOLUSDT:   { coin: 'SOL',   icon: '◎', fallbackPrice: 185,     step: 6,      decimals: 2, qtyDec: 3 },
-      BNBUSDT:   { coin: 'BNB',   icon: '❖', fallbackPrice: 640,     step: 10,     decimals: 2, qtyDec: 3 },
-      XRPUSDT:   { coin: 'XRP',   icon: '✕', fallbackPrice: 2.35,    step: 0.08,   decimals: 4, qtyDec: 1 },
-      ADAUSDT:   { coin: 'ADA',   icon: '₳', fallbackPrice: 0.88,    step: 0.03,   decimals: 4, qtyDec: 1 },
-      SUIUSDT:   { coin: 'SUI',   icon: '💧', fallbackPrice: 3.60,   step: 0.15,   decimals: 4, qtyDec: 1 },
-      BCHUSDT:   { coin: 'BCH',   icon: '฿', fallbackPrice: 460,     step: 12,     decimals: 2, qtyDec: 3 },
-      LTCUSDT:   { coin: 'LTC',   icon: 'Ł', fallbackPrice: 105,     step: 3.5,    decimals: 2, qtyDec: 3 },
-      ETCUSDT:   { coin: 'ETC',   icon: '⟠', fallbackPrice: 28.5,    step: 1.1,    decimals: 3, qtyDec: 2 },
-      NEARUSDT:  { coin: 'NEAR',  icon: 'Ⓝ', fallbackPrice: 5.40,    step: 0.25,   decimals: 3, qtyDec: 2 },
-      ZECUSDT:   { coin: 'ZEC',   icon: 'ⓩ', fallbackPrice: 52.0,    step: 2.2,    decimals: 2, qtyDec: 3 },
-      TAOUSDT:   { coin: 'TAO',   icon: 'τ', fallbackPrice: 480,     step: 18,     decimals: 2, qtyDec: 3 },
-      WLDUSDT:   { coin: 'WLD',   icon: '🌐', fallbackPrice: 2.40,   step: 0.12,   decimals: 4, qtyDec: 1 },
-      AAVEUSDT:  { coin: 'AAVE',  icon: '👻', fallbackPrice: 260,    step: 9,      decimals: 2, qtyDec: 3 },
-      UNIUSDT:   { coin: 'UNI',   icon: '🦄', fallbackPrice: 13.5,   step: 0.6,    decimals: 3, qtyDec: 2 },
-      LINKUSDT:  { coin: 'LINK',  icon: '⬡', fallbackPrice: 21.0,    step: 0.8,    decimals: 3, qtyDec: 2 },
-      ENAUSDT:   { coin: 'ENA',   icon: 'ⓔ', fallbackPrice: 0.92,    step: 0.04,   decimals: 4, qtyDec: 1 },
-      LDOUSDT:   { coin: 'LDO',   icon: '🌊', fallbackPrice: 1.85,   step: 0.08,   decimals: 4, qtyDec: 1 },
-      OPUSDT:    { coin: 'OP',    icon: '🔴', fallbackPrice: 1.95,   step: 0.08,   decimals: 4, qtyDec: 1 },
-      ASTERUSDT: { coin: 'ASTER', icon: '✦', fallbackPrice: 0.12,    step: 0.006,  decimals: 5, qtyDec: 0 },
-      MYXUSDT:   { coin: 'MYX',   icon: '◈', fallbackPrice: 0.18,    step: 0.01,   decimals: 5, qtyDec: 0 },
-      DOGEUSDT:  { coin: 'DOGE',  icon: 'Ð', fallbackPrice: 0.34,    step: 0.015,  decimals: 5, qtyDec: 0 },
-      WIFUSDT:   { coin: 'WIF',   icon: '🐶', fallbackPrice: 2.15,   step: 0.12,   decimals: 4, qtyDec: 1 },
+      BTCUSDT:   { coin: 'BTC',   icon: '₿', fallbackPrice: 92000,   step: 650,     decimals: 1, qtyDec: 4 },
+      ETHUSDT:   { coin: 'ETH',   icon: 'Ξ', fallbackPrice: 3150,    step: 45,      decimals: 2, qtyDec: 4 },
+      SOLUSDT:   { coin: 'SOL',   icon: '◎', fallbackPrice: 185,     step: 6,       decimals: 2, qtyDec: 3 },
+      BNBUSDT:   { coin: 'BNB',   icon: '❖', fallbackPrice: 640,     step: 10,      decimals: 2, qtyDec: 3 },
+      XRPUSDT:   { coin: 'XRP',   icon: '✕', fallbackPrice: 2.35,    step: 0.08,    decimals: 4, qtyDec: 1 },
+      ADAUSDT:   { coin: 'ADA',   icon: '₳', fallbackPrice: 0.88,    step: 0.03,    decimals: 4, qtyDec: 1 },
+      SUIUSDT:   { coin: 'SUI',   icon: '💧', fallbackPrice: 3.60,   step: 0.15,    decimals: 4, qtyDec: 1 },
+      BCHUSDT:   { coin: 'BCH',   icon: '฿', fallbackPrice: 460,     step: 12,      decimals: 2, qtyDec: 3 },
+      LTCUSDT:   { coin: 'LTC',   icon: 'Ł', fallbackPrice: 105,     step: 3.5,     decimals: 2, qtyDec: 3 },
+      ETCUSDT:   { coin: 'ETC',   icon: '⟠', fallbackPrice: 28.5,    step: 1.1,     decimals: 3, qtyDec: 2 },
+      NEARUSDT:  { coin: 'NEAR',  icon: 'Ⓝ', fallbackPrice: 5.40,    step: 0.25,    decimals: 3, qtyDec: 2 },
+      ZECUSDT:   { coin: 'ZEC',   icon: 'ⓩ', fallbackPrice: 52.0,    step: 2.2,     decimals: 2, qtyDec: 3 },
+      TAOUSDT:   { coin: 'TAO',   icon: 'τ', fallbackPrice: 480,     step: 18,      decimals: 2, qtyDec: 3 },
+      WLDUSDT:   { coin: 'WLD',   icon: '🌐', fallbackPrice: 2.40,   step: 0.12,    decimals: 4, qtyDec: 1 },
+      AAVEUSDT:  { coin: 'AAVE',  icon: '👻', fallbackPrice: 260,    step: 9,       decimals: 2, qtyDec: 3 },
+      UNIUSDT:   { coin: 'UNI',   icon: '🦄', fallbackPrice: 13.5,   step: 0.6,     decimals: 3, qtyDec: 2 },
+      LINKUSDT:  { coin: 'LINK',  icon: '⬡', fallbackPrice: 21.0,    step: 0.8,     decimals: 3, qtyDec: 2 },
+      ENAUSDT:   { coin: 'ENA',   icon: 'ⓔ', fallbackPrice: 0.92,    step: 0.04,    decimals: 4, qtyDec: 1 },
+      LDOUSDT:   { coin: 'LDO',   icon: '🌊', fallbackPrice: 1.85,   step: 0.08,    decimals: 4, qtyDec: 1 },
+      OPUSDT:    { coin: 'OP',    icon: '🔴', fallbackPrice: 1.95,   step: 0.08,    decimals: 4, qtyDec: 1 },
+      ASTERUSDT: { coin: 'ASTER', icon: '✦', fallbackPrice: 0.12,    step: 0.006,   decimals: 5, qtyDec: 0 },
+      MYXUSDT:   { coin: 'MYX',   icon: '◈', fallbackPrice: 0.18,    step: 0.01,    decimals: 5, qtyDec: 0 },
+      DOGEUSDT:  { coin: 'DOGE',  icon: 'Ð', fallbackPrice: 0.34,    step: 0.015,   decimals: 5, qtyDec: 0 },
+      WIFUSDT:   { coin: 'WIF',   icon: '🐶', fallbackPrice: 2.15,   step: 0.12,    decimals: 4, qtyDec: 1 },
       FLOKIUSDT: { coin: 'FLOKI', icon: '⚔', fallbackPrice: 0.00018, step: 0.00001, decimals: 7, qtyDec: 0 },
-      TURBOUSDT: { coin: 'TURBO', icon: '🐸', fallbackPrice: 0.0085,  step: 0.0004, decimals: 6, qtyDec: 0 },
-      POLUSUSDT: { coin: 'POLUS', icon: '✦', fallbackPrice: 0.045,   step: 0.002,  decimals: 5, qtyDec: 0 },
-      XAUTUSDT:  { coin: 'XAUT',  icon: '🥇', fallbackPrice: 2680,   step: 18,     decimals: 2, qtyDec: 4 },
-      PAXGUSDT:  { coin: 'PAXG',  icon: '🪙', fallbackPrice: 2685,   step: 18,     decimals: 2, qtyDec: 4 },
-      NVDAXUSDT: { coin: 'NVDAX', icon: '📈', fallbackPrice: 142.0,  step: 3.5,    decimals: 2, qtyDec: 3 },
-      INTCXUSDT: { coin: 'INTCX', icon: '💻', fallbackPrice: 24.5,   step: 0.8,    decimals: 2, qtyDec: 2 },
-      BMNRXUSDT: { coin: 'BMNRX', icon: '📊', fallbackPrice: 18.0,   step: 0.9,    decimals: 2, qtyDec: 2 }
+      TURBOUSDT: { coin: 'TURBO', icon: '🐸', fallbackPrice: 0.0085,  step: 0.0004,  decimals: 6, qtyDec: 0 },
+      POLUSUSDT: { coin: 'POLUS', icon: '✦', fallbackPrice: 0.045,   step: 0.002,   decimals: 5, qtyDec: 0 },
+      XAUTUSDT:  { coin: 'XAUT',  icon: '🥇', fallbackPrice: 2680,   step: 18,      decimals: 2, qtyDec: 4 },
+      PAXGUSDT:  { coin: 'PAXG',  icon: '🪙', fallbackPrice: 2685,   step: 18,      decimals: 2, qtyDec: 4 },
+      NVDAXUSDT: { coin: 'NVDAX', icon: '📈', fallbackPrice: 142.0,  step: 3.5,     decimals: 2, qtyDec: 3 },
+      INTCXUSDT: { coin: 'INTCX', icon: '💻', fallbackPrice: 24.5,   step: 0.8,     decimals: 2, qtyDec: 2 },
+      BMNRXUSDT: { coin: 'BMNRX', icon: '📊', fallbackPrice: 18.0,   step: 0.9,     decimals: 2, qtyDec: 2 }
     };
 
     let state = {
       symbol: 'BTCUSDT',
       mode: 'live',
-      timeframe: '1h',
-      showPOI: true,
-      strategy: 'POI',
-      plan: null,
-      source: null,
-      loadId: 0,
+      timeframe: '15m',
+      theme: 'dark',
+      activeStrategy: 'NONE',
       leverage: 5,
       marginPct: 25,
       balance: INITIAL_BALANCE,
@@ -570,16 +666,29 @@
       posQty: 0,
       entryPrice: 0,
       usedMargin: 0,
+      tpPrice: null,
+      slPrice: null,
       currentPrice: 0,
       currentBarTime: '--',
       allCandles: [],
       visibleCandles: [],
-      replayIndex: 120,
+      replayIndex: 140,
       isPlaying: false,
       playTimer: null,
       liveTimer: null,
       hoverX: null,
-      hoverY: null
+      hoverY: null,
+      viewCount: 95,
+      panOffsetBars: 0,
+      yZoom: 1.0,
+      yPanPrice: 0,
+      isDragging: false,
+      dragMode: 'PAN',
+      dragStartX: 0,
+      dragStartY: 0,
+      dragStartPanBars: 0,
+      dragStartYPan: 0,
+      dragStartYZoom: 1.0
     };
 
     const canvas = document.getElementById('klineCanvas');
@@ -591,13 +700,53 @@
     }
 
     function fmtPrice(p, sym = state.symbol) {
+      if (p === null || p === undefined || isNaN(p)) return '--';
       const dec = getMeta(sym).decimals;
-      return p.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      return Number(p).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     }
 
     function fmtQty(q, sym = state.symbol) {
       const dec = getMeta(sym).qtyDec;
-      return q.toFixed(dec);
+      return Number(q).toFixed(dec);
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.body).getPropertyValue(name).trim();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.body.classList.toggle('light-mode', state.theme === 'light');
+      document.getElementById('themeToggleBtn').textContent =
+        state.theme === 'dark' ? '☀️ 白天模式' : '🌙 黑夜模式';
+      drawChart();
+    }
+
+    function resetView() {
+      state.viewCount = 95;
+      state.panOffsetBars = 0;
+      state.yZoom = 1.0;
+      state.yPanPrice = 0;
+      updateViewStatusLabel();
+      drawChart();
+    }
+
+    function updateViewStatusLabel() {
+      const el = document.getElementById('viewStatusLabel');
+      if (state.panOffsetBars === 0 && state.yPanPrice === 0 && Math.abs(state.yZoom - 1) < 0.02) {
+        el.textContent = '視角：自動貼齊最新 K 線';
+      } else {
+        el.textContent = `視角：顯示 ${state.viewCount} 根 ｜ 歷史偏移 ${state.panOffsetBars} 根 ｜ 垂直縮放 ${state.yZoom.toFixed(2)}x`;
+      }
+    }
+
+    function zoomHorizontal(dir) {
+      const factor = dir < 0 ? 0.82 : 1.22;
+      const maxBars = Math.max(30, state.visibleCandles.length);
+      state.viewCount = Math.round(Math.min(maxBars, Math.max(20, state.viewCount * factor)));
+      state.panOffsetBars = Math.min(Math.max(0, state.visibleCandles.length - state.viewCount), state.panOffsetBars);
+      updateViewStatusLabel();
+      drawChart();
     }
 
     function resizeCanvas() {
@@ -610,19 +759,83 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
-    canvas.addEventListener('mousemove', e => {
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomHorizontal(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', e => {
       const rect = canvas.getBoundingClientRect();
-      state.hoverX = e.clientX - rect.left;
-      state.hoverY = e.clientY - rect.top;
-      drawChart();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      state.isDragging = true;
+      state.dragStartX = x;
+      state.dragStartY = y;
+      state.dragStartPanBars = state.panOffsetBars;
+      state.dragStartYPan = state.yPanPrice;
+      state.dragStartYZoom = state.yZoom;
+      state.dragMode = (x > rect.width - 96) ? 'Y_SCALE' : 'PAN';
     });
-    canvas.addEventListener('mouseleave', () => {
-      state.hoverX = null;
-      state.hoverY = null;
+
+    window.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
+        state.hoverX = x;
+        state.hoverY = y;
+      } else {
+        state.hoverX = null;
+        state.hoverY = null;
+      }
+
+      if (state.isDragging) {
+        const dx = x - state.dragStartX;
+        const dy = y - state.dragStartY;
+        const plotW = Math.max(100, rect.width - 110);
+        const plotH = Math.max(100, rect.height - 56);
+
+        if (state.dragMode === 'Y_SCALE') {
+          const scaleDelta = 1 + (dy / plotH) * 1.8;
+          state.yZoom = Math.min(4.0, Math.max(0.3, state.dragStartYZoom * scaleDelta));
+        } else {
+          const barsPerPx = state.viewCount / plotW;
+          const deltaBars = Math.round(dx * barsPerPx);
+          const maxOffset = Math.max(0, state.visibleCandles.length - state.viewCount);
+          state.panOffsetBars = Math.min(maxOffset, Math.max(0, state.dragStartPanBars + deltaBars));
+
+          const span = getLastPriceSpan();
+          if (span > 0) {
+            state.yPanPrice = state.dragStartYPan + (dy / plotH) * span;
+          }
+        }
+        updateViewStatusLabel();
+      }
+
       drawChart();
     });
 
-    function calcEMAArray(candles, period) {
+    window.addEventListener('mouseup', () => {
+      state.isDragging = false;
+    });
+
+    canvas.addEventListener('dblclick', () => {
+      resetView();
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      if (!state.isDragging) {
+        state.hoverX = null;
+        state.hoverY = null;
+        drawChart();
+      }
+    });
+
+    let lastComputedSpan = 100;
+    function getLastPriceSpan() { return lastComputedSpan; }
+
+    function calcEMAArray(candles, period = 20) {
       const k = 2 / (period + 1);
       let ema = null;
       return candles.map(c => {
@@ -631,350 +844,283 @@
       });
     }
 
+    function calcSMAArray(candles, period = 20) {
+      const res = [];
+      let sum = 0;
+      for (let i = 0; i < candles.length; i++) {
+        sum += candles[i].close;
+        if (i >= period) sum -= candles[i - period].close;
+        const denom = Math.min(i + 1, period);
+        res.push(sum / denom);
+      }
+      return res;
+    }
+
     function formatTime(unixSec) {
       const d = new Date(unixSec * 1000);
       const pad = n => String(n).padStart(2, '0');
       return `${d.getMonth() + 1}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
-    // ========= 自動偵測 POI (Order Block + FVG 失衡推動區) =========
-    function detectAllPOI(candles) {
-      const zones = [];
-      if (candles.length < 15) return zones;
+    function analyzeStrategies(candles, ema20, sma20) {
+      const len = candles.length;
+      if (len < 15) return null;
+      const last = candles[len - 1];
+      const e20 = ema20[len - 1];
+      const s20 = sma20[len - 1];
+
+      const emaSignals = [];
+      for (let i = 1; i < len; i++) {
+        const prevDiff = ema20[i - 1] - sma20[i - 1];
+        const currDiff = ema20[i] - sma20[i];
+        if (prevDiff <= 0 && currDiff > 0) {
+          emaSignals.push({ idx: i, type: 'LONG', price: candles[i].low, label: 'EMA20金叉' });
+        } else if (prevDiff >= 0 && currDiff < 0) {
+          emaSignals.push({ idx: i, type: 'SHORT', price: candles[i].high, label: 'EMA20死叉' });
+        }
+      }
+      const isBullTrend = last.close > e20 && e20 >= s20;
+      const isBearTrend = last.close < e20 && e20 <= s20;
 
       let sumBody = 0;
-      for (let i = Math.max(0, candles.length - 50); i < candles.length; i++) {
+      for (let i = Math.max(0, len - 40); i < len; i++) {
         sumBody += Math.abs(candles[i].close - candles[i].open);
       }
-      const avgBody = sumBody / Math.min(50, candles.length);
-
-      for (let i = 1; i < candles.length - 3; i++) {
+      const avgBody = sumBody / Math.min(40, len);
+      const poiZones = [];
+      for (let i = 2; i < len - 3; i++) {
         const ob = candles[i];
         const c1 = candles[i + 1];
         const c2 = candles[i + 2];
-
-        const isBearOB = ob.close < ob.open;
-        const c1BullBody = c1.close - c1.open;
-        const hasBullFVG = c2.low > ob.high;
-        const strongBullMove = isBearOB && c1BullBody > avgBody * 1.15 && (hasBullFVG || c2.close > ob.high * 1.001);
-
-        if (strongBullMove) {
+        if (ob.close < ob.open && (c1.close - c1.open) > avgBody * 1.25 && c2.low > ob.high) {
           const top = Math.max(ob.open, ob.high);
           const bottom = ob.low;
-          let mitigated = false;
-          for (let j = i + 3; j < candles.length; j++) {
-            if (candles[j].close < bottom) {
-              mitigated = true;
-              break;
-            }
-          }
-          if (!mitigated) {
-            zones.push({ type: 'BULL', startIndex: i, top, bottom, hasFVG: hasBullFVG });
-          }
+          let broken = false;
+          for (let j = i + 3; j < len; j++) if (candles[j].close < bottom) broken = true;
+          if (!broken) poiZones.push({ type: 'BULL', startIndex: i, top, bottom });
         }
-
-        const isBullOB = ob.close > ob.open;
-        const c1BearBody = c1.open - c1.close;
-        const hasBearFVG = c2.high < ob.low;
-        const strongBearMove = isBullOB && c1BearBody > avgBody * 1.15 && (hasBearFVG || c2.close < ob.low * 0.999);
-
-        if (strongBearMove) {
+        if (ob.close > ob.open && (c1.open - c1.close) > avgBody * 1.25 && c2.high < ob.low) {
           const top = ob.high;
           const bottom = Math.min(ob.open, ob.low);
-          let mitigated = false;
-          for (let j = i + 3; j < candles.length; j++) {
-            if (candles[j].close > top) {
-              mitigated = true;
-              break;
-            }
-          }
-          if (!mitigated) {
-            zones.push({ type: 'BEAR', startIndex: i, top, bottom, hasFVG: hasBearFVG });
-          }
+          let broken = false;
+          for (let j = i + 3; j < len; j++) if (candles[j].close > top) broken = true;
+          if (!broken) poiZones.push({ type: 'BEAR', startIndex: i, top, bottom });
         }
       }
+      const cleanPois = [];
+      poiZones
+        .sort((a, b) => Math.abs((a.top + a.bottom) / 2 - last.close) - Math.abs((b.top + b.bottom) / 2 - last.close))
+        .forEach(z => {
+          const overlap = cleanPois.some(p => !(z.bottom > p.top || z.top < p.bottom));
+          if (!overlap && cleanPois.length < 2) cleanPois.push(z);
+        });
 
-      return zones;
-    }
-
-    function detectPOIZones(candles) {
-      if (!candles.length) return [];
-      const lastClose = candles[candles.length - 1].close;
-      return detectAllPOI(candles)
-        .sort((a, b) => {
-          const midA = (a.top + a.bottom) / 2;
-          const midB = (b.top + b.bottom) / 2;
-          return Math.abs(midA - lastClose) - Math.abs(midB - lastClose);
-        })
-        .slice(0, 5);
-    }
-
-    // ========= 策略：POI 區進場（只用到當根為止的 K 線，不看未來） =========
-    const WIN = 95;
-    function poiSignal(win) {
-      const t = win.length - 1;
-      const c = win[t];
-      const px = c.close;
-      const zones = detectAllPOI(win);
-      const bulls = zones.filter(z => z.type === 'BULL');
-      const bears = zones.filter(z => z.type === 'BEAR');
-      const touched = (z, k) => z.type === 'BULL' ? k.low <= z.top : k.high >= z.bottom;
-      // 這根碰到 POI，而且收盤離 POI 邊緣不超過半個區高（走遠了不追）
-      const pick = list => list
-        .filter(z => {
-          const h = z.top - z.bottom;
-          const away = z.type === 'BULL' ? px - z.top : z.bottom - px;
-          return touched(z, c) && away <= h * 0.5;
-        })
-        .sort((a, b) => a.type === 'BULL' ? b.top - a.top : a.bottom - b.bottom)[0] || null;
-
-      const build = z => {
-        if (!z) return null;
-        const isLong = z.type === 'BULL';
-        const buf = (z.top - z.bottom) * 0.1;
-        const sl = isLong ? z.bottom - buf : z.top + buf;
-        const risk = Math.abs(px - sl);
-        const targets = isLong
-          ? bears.filter(b => b.bottom > px).sort((a, b) => a.bottom - b.bottom)
-          : bulls.filter(b => b.top < px).sort((a, b) => b.top - a.top);
-        const tz = targets[0] || null;
-        const tp = tz ? (isLong ? tz.bottom : tz.top) : (isLong ? px + risk * 2 : px - risk * 2);
-        let first = true;
-        for (let j = z.startIndex + 3; j < t; j++) if (touched(z, win[j])) { first = false; break; }
-        return { side: isLong ? 'LONG' : 'SHORT', zone: z, targetZone: tz, entry: px, sl, tp, risk, rr: Math.abs(tp - px) / risk, first };
-      };
+      const lookback = Math.min(35, len - 2);
+      const slice = candles.slice(len - 1 - lookback, len - 1);
+      let swingHigh = -Infinity, swingHighIdx = len - 2;
+      let swingLow = Infinity, swingLowIdx = len - 2;
+      slice.forEach((c, k) => {
+        const realIdx = len - 1 - lookback + k;
+        if (c.high > swingHigh) { swingHigh = c.high; swingHighIdx = realIdx; }
+        if (c.low < swingLow) { swingLow = c.low; swingLowIdx = realIdx; }
+      });
+      const sweptHigh = last.high > swingHigh && last.close < swingHigh;
+      const sweptLow = last.low < swingLow && last.close > swingLow;
 
       return {
-        long: build(pick(bulls)),
-        short: build(pick(bears)),
-        below: bulls.filter(z => z.top < px).sort((a, b) => b.top - a.top)[0] || null,
-        above: bears.filter(z => z.bottom > px).sort((a, b) => a.bottom - b.bottom)[0] || null
+        emaSignals: emaSignals.slice(-4),
+        isBullTrend,
+        isBearTrend,
+        e20,
+        s20,
+        cleanPois,
+        swingHigh,
+        swingHighIdx,
+        swingLow,
+        swingLowIdx,
+        sweptHigh,
+        sweptLow
       };
     }
-    // ========= 策略結束 =========
 
-    // ========= 策略：ICT + SMC 掃轉回進（與 TradingView V2 同規則） =========
-    const ICT = { L: 5, R: 5, mssWait: 15, retWait: 30, minRR: 2, slAtr: 0.1, keep: 5 };
-    // 只寫做多；做空時把價格乘以 -1 跑同一套。步驟：掃前低 → MSS → Fib 0.618-0.79 與 OB 重疊掛單 → Buyside
-    function ictRun(candles, dir) {
-      const k = dir === 1 ? candles : candles.map(c => ({ open: -c.open, high: -c.low, low: -c.high, close: -c.close }));
-      const pivot = (t, L, R, f) => {
-        const m = t - R;
-        if (m < L) return null;
-        for (let j = m - L; j < m; j++) if (f(k[j]) > f(k[m])) return null;
-        for (let j = m + 1; j <= t; j++) if (f(k[j]) >= f(k[m])) return null;
-        return { p: f(k[m]), t: m };
-      };
-      const signals = [];
-      let atr = 0, lows = [], highs = [], mh = null, s = null;
-      for (let t = 0; t < k.length; t++) {
-        const c = k[t];
-        const tr = t ? Math.max(c.high, k[t - 1].close) - Math.min(c.low, k[t - 1].close) : c.high - c.low;
-        atr = t ? atr + (tr - atr) / 14 : tr;
-        // 碰到上一根就掛好的價位 = 進場
-        if (s && s.st === 2 && s.ok && c.low <= s.e) {
-          signals.push({ ...s, st: 3, t, e: Math.min(s.e, c.open) });
-          s = null;
-        }
-        let sw = null;
-        lows = lows.filter(x => {
-          if (c.low < x.p) { if (c.close > x.p && (!sw || x.p < sw.p)) sw = x; return false; }
-          return t - x.t <= 200;
-        });
-        highs = highs.filter(x => c.high <= x.p && t - x.t <= 300);
-        const a = pivot(t, ICT.L, ICT.R, x => x.high);
-        const b = pivot(t, ICT.L, ICT.R, x => -x.low);
-        mh = pivot(t, 2, 2, x => x.high) || mh;
-        if (a) highs.push(a);
-        if (b) lows.push({ p: -b.p, t: b.t });
-        if (s && ((s.st === 1 && t - s.t0 > ICT.mssWait) || (s.st === 2 && t - s.mt > ICT.retWait) || c.close < s.low || (s.st === 2 && c.low <= s.low))) s = null;
-        if (s && s.st === 1 && c.low < s.low) { s.low = c.low; s.ext = t; }
-        if (sw && (!s || s.st === 1) && mh && mh.p > c.close && mh.t > sw.t) {
-          s = { st: 1, t0: t, low: c.low, ext: t, lvl: mh.p, lt: mh.t, pl: sw.p, plt: sw.t, imp: c.high, ob: null, ok: false };
-        }
-        if (!s) continue;
-        s.imp = Math.max(s.imp, c.high);
-        if (s.st === 1 && t > s.ext && c.close > s.lvl && c.close > c.open) {
-          s.st = 2; s.mt = t;
-          for (let j = s.ext; j >= Math.max(0, s.ext - 5); j--) if (k[j].close < k[j].open) { s.ob = j; s.obH = k[j].high; s.obL = k[j].low; break; }
-        }
-        if (s.st === 2) {
-          const range = s.imp - s.low;
-          s.f5 = s.imp - 0.5 * range; s.f6 = s.imp - 0.618 * range; s.f7 = s.imp - 0.79 * range;
-          s.sl = s.low - ICT.slAtr * atr;
-          s.ok = false; s.e = null; s.tp = null;
-          if (s.ob !== null) {
-            const top = Math.min(s.f6, s.obH), bot = Math.max(s.f7, s.obL);
-            if (top >= bot) {
-              s.e = top; s.b = bot;
-              const tg = highs.filter(x => x.p > s.imp && (x.p - top) / (top - s.sl) >= ICT.minRR).sort((x, y) => x.p - y.p)[0];
-              if (tg) { s.tp = tg.p; s.tpT = tg.t; s.ok = true; }
-            }
-          }
-        }
-      }
-      return { signals, cur: s };
-    }
-
-    function ictSignal(candles) {
-      const t = candles.length - 1;
-      const pack = (s, dir) => s && ({ ...s, dir, T: Object.fromEntries(['plt', 'ext', 'lt', 'mt', 'ob', 'tpT', 't'].map(n => [n, s[n] == null ? null : candles[s[n]].time])) });
-      const build = dir => {
-        const run = ictRun(candles, dir);
-        const s = run.signals[run.signals.length - 1];
-        const px = candles[t].close * dir;
-        let hint = null;
-        if (s && t - s.t <= ICT.keep && px > s.sl && px < s.tp && px <= s.e + (s.e - s.sl) * 0.25) {
-          let alive = (dir === 1 ? candles[s.t].low : -candles[s.t].high) > s.sl;
-          for (let j = s.t + 1; j <= t; j++) {
-            if ((dir === 1 ? candles[j].low : -candles[j].high) <= s.sl || (dir === 1 ? candles[j].high : -candles[j].low) >= s.tp) alive = false;
-          }
-          if (alive) {
-            const risk = px - s.sl;
-            hint = { kind: 'ICT', side: dir === 1 ? 'LONG' : 'SHORT', first: t === s.t, age: t - s.t, entry: px * dir, sl: s.sl * dir, tp: s.tp * dir, risk, rr: (s.tp - px) / risk,
-              box: { top: Math.max(s.e * dir, s.b * dir), bottom: Math.min(s.e * dir, s.b * dir) }, setup: pack(s, dir) };
-          }
-        }
-        return { cur: pack(run.cur, dir), hint };
-      };
-      const l = build(1), s = build(-1);
-      return { long: l.hint, short: s.hint, curL: l.cur, curS: s.cur };
-    }
-    // ========= ICT 結束 =========
-
-    function currentSignal() {
-      if (state.strategy === 'OFF' || state.visibleCandles.length < 20) return null;
-      if (state.strategy === 'ICT') return ictSignal(state.visibleCandles);
-      return poiSignal(state.visibleCandles.slice(-WIN));
-    }
-    function activeHint(sig) {
-      if (!sig || (sig.long && sig.short)) return null;
-      return sig.long || sig.short;
-    }
-
-    // 已收盤 K 線的首次回踩記號；後來失敗的也保留
-    let markCache = { key: '', marks: [] };
-    function getMarks() {
-      const all = state.visibleCandles;
-      if (state.strategy === 'OFF' || all.length < 20) return [];
-      const key = [state.strategy, state.symbol, state.timeframe, state.mode, state.loadId, all.length, all[all.length - 1].time].join('|');
-      if (markCache.key !== key) {
-        const marks = [];
-        const end = state.mode === 'live' ? all.length - 1 : all.length;
-        if (state.strategy === 'ICT') {
-          [1, -1].forEach(d => ictRun(all.slice(0, end), d).signals.forEach(s => marks.push({ time: all[s.t].time, side: d === 1 ? 'LONG' : 'SHORT' })));
-        } else for (let t = Math.max(20, all.length - WIN); t < end; t++) {
-          const h = activeHint(poiSignal(all.slice(Math.max(0, t - WIN + 1), t + 1)));
-          if (h && h.first) marks.push({ time: all[t].time, side: h.side });
-        }
-        markCache = { key, marks };
-      }
-      return markCache.marks;
-    }
-
-    function planStop(p) {
-      if (!p.be) return p.sl;
-      return p.side === 'LONG' ? Math.max(p.sl, state.entryPrice) : Math.min(p.sl, state.entryPrice);
-    }
-
-    function checkPlan(price) {
-      const p = state.plan;
-      if (!p || !state.posSide || state.posSymbol !== state.symbol || p.status) return;
-      const c = state.visibleCandles[state.visibleCandles.length - 1];
-      const useWick = state.mode === 'replay' && c && c.time > p.openTime;
-      const hi = useWick ? c.high : price;
-      const lo = useWick ? c.low : price;
-      const isLong = p.side === 'LONG';
-      const stop = planStop(p);
-      if (isLong ? lo <= stop : hi >= stop) p.status = 'SL';
-      else if (isLong ? hi >= p.tp : lo <= p.tp) p.status = 'TP';
-      else if ((isLong ? price - p.entry : p.entry - price) >= p.risk) p.be = true;
-    }
-
-    function changeStrategy() {
-      state.strategy = document.getElementById('strategySelect').value;
-      renderHint();
+    function onSelectStrategy() {
+      state.activeStrategy = document.getElementById('strategySelect').value;
+      const tag = document.getElementById('legendStratTag');
+      tag.style.display = state.activeStrategy === 'NONE' ? 'none' : 'inline';
+      updateStrategySidebar();
       drawChart();
     }
 
-    function renderHint() {
-      if (!state.posSide) state.plan = null;
-      const box = document.getElementById('hintBox');
-      const row = (k, v, cls = '') => `<div class="hint-row"><span>${k}</span><strong class="${cls}">${v}</strong></div>`;
-      const warn = t => `<div class="hint-warn">${t}</div>`;
-      const show = (cls, head, body) => {
-        const fake = state.source === 'sim' ? warn('目前是模擬行情（亂數），提示只能練操作。') : '';
-        box.className = 'hint ' + cls;
-        box.innerHTML = `<div class="hint-head">${head}</div>${body}${fake}`;
-      };
-      if (state.strategy === 'OFF') return show('', '提示已關閉', '看圖自己判斷，再打開提示對答案。');
-      if (!state.visibleCandles.length) return show('', '讀取盤面中...', '');
+    function updateStrategySidebar() {
+      const statusEl = document.getElementById('stratStatusText');
+      const detailEl = document.getElementById('stratDetailText');
+      const strat = state.activeStrategy;
 
-      const sig = currentSignal();
-      const h = activeHint(sig);
-
-      if (state.posSide) {
-        if (state.posSymbol !== state.symbol) return show('wait', `你還有 ${getMeta(state.posSymbol).coin} 持倉`, '切回該幣種才看得到持倉提示。');
-        const p = state.plan;
-        const cls = state.posSide === 'LONG' ? 'long' : 'short';
-        if (!p) return show('wait', '這一單不是照提示進場', h && h.side !== state.posSide
-          ? `目前提示是${h.side === 'LONG' ? '做多' : '做空'}，和你的方向相反。` : '沒有預設停損，請自己決定在哪裡認錯。');
-        const stop = planStop(p);
-        const liq = getLiquidationPrice();
-        const lines = row(p.be ? '停損（已移到均價）' : '停損', '$' + fmtPrice(stop), 'pos-red') + row('停利', '$' + fmtPrice(p.tp), 'pos-green');
-        const liqFirst = liq > 0 && (p.side === 'LONG' ? liq >= stop : liq <= stop);
-        const w = liqFirst ? warn('強平價比停損更近，還沒停損就會先爆倉，考慮減倉。') : '';
-        if (p.status === 'SL') return show('wait', '已碰到停損，該平倉了', lines + '按「全部平倉」認錯出場，不要凹單。');
-        if (p.status === 'TP') return show(cls, '已到停利目標，可以平倉', lines + '可全部平倉，或先平 50% 鎖利。');
-        if (p.be) return show(cls, '獲利曾達 1 倍風險，可考慮滾倉', lines + '停損先移到均價，再用浮盈加碼。滾倉後均價會靠近現價，停損也會跟著變近。' + w);
-        const oneR = p.side === 'LONG' ? p.entry + p.risk : p.entry - p.risk;
-        if (p.side === 'LONG' ? oneR >= p.tp : oneR <= p.tp) return show(cls, '持倉中，這一單不適合滾倉', lines + '停利目標不到 1 倍風險，到停利就先平倉。' + w);
-        return show(cls, '持倉中，先不要滾倉', lines + `等價格走到 $${fmtPrice(p.side === 'LONG' ? p.entry + p.risk : p.entry - p.risk)}（1 倍風險）再考慮加碼。` + w);
+      if (strat === 'NONE') {
+        statusEl.textContent = '目前未啟用策略圖層，盤面保持純淨。';
+        statusEl.style.color = cssVar('--text');
+        detailEl.textContent = '選擇任一策略後，對應的訊號標記或區域才會繪製到左側 K 線圖上。';
+        return;
       }
 
-      if (sig && sig.long && sig.short) return show('wait', '多空訊號同時出現，先觀望', '做多和做空的條件同時成立，方向不明。');
-      if (h) {
-        const isLong = h.side === 'LONG';
-        const riskPct = h.risk / h.entry;
-        const safeLev = Math.max(1, Math.min(50, Math.floor(1 / (riskPct * 1.2 + MAINT_MARGIN))));
-        const isICT = h.kind === 'ICT';
-        const z = isICT ? h.box : h.zone;
-        const tpName = isICT ? isLong ? '停利（Buyside 前高）' : '停利（Sellside 前低）'
-          : h.targetZone ? `停利（最近${isLong ? '紅' : '綠'}色 POI）` : '停利（無對面 POI，取 2 倍）';
-        let body = (isICT
-            ? `${isLong ? '掃低點 → MSS 轉多' : '掃高點 → MSS 轉空'} → 回踩 Fib+OB 重疊區${h.age ? `（${h.age} 根前觸發）` : ''}。`
-            : `價格回踩${isLong ? '綠色看漲' : '紅色看跌'} POI（${h.first ? '首次' : '不是第一次'}）。`)
-          + row(isICT ? (isLong ? '多進區' : '空進區') : 'POI 區間', `${fmtPrice(z.bottom)} - ${fmtPrice(z.top)}`)
-          + row('參考進場', '$' + fmtPrice(h.entry))
-          + row('停損', `$${fmtPrice(h.sl)}（${(riskPct * 100).toFixed(2)}%）`, 'pos-red')
-          + row(tpName, '$' + fmtPrice(h.tp), 'pos-green')
-          + row('風報比', '1 : ' + h.rr.toFixed(1), h.rr >= 1.995 ? 'pos-green' : 'pos-yellow')
-          + row('槓桿上限（再高會先爆倉）', safeLev + 'x') + '新手先用 3x 到 5x 練。';
-        if (isICT && state.mode === 'live' && !h.age) body += warn('這根 K 線還沒收盤，收盤後訊號才算數。');
-        if (h.rr < 1.995) body += warn('風報比不到 1:2，新手建議放過這一單。');
-        if (state.leverage > safeLev) body += warn(`你設 ${state.leverage}x 太高，可能還沒停損就先爆倉。`);
-        return show(isLong ? 'long' : 'short', isLong ? '▲ 可考慮做多' : '▼ 可考慮做空', body);
+      const all = state.visibleCandles;
+      if (!all.length) return;
+      const ema20All = calcEMAArray(all, 20);
+      const sma20All = calcSMAArray(all, 20);
+      const res = analyzeStrategies(all, ema20All, sma20All);
+      if (!res) return;
+
+      if (strat === 'EMA_DIR') {
+        if (res.isBullTrend) {
+          statusEl.textContent = '偏多結構：收盤價站上 EMA 20 且 EMA20 > SMA20';
+          statusEl.style.color = cssVar('--green');
+          detailEl.textContent = `EMA 20 (${fmtPrice(res.e20)}) 位於 SMA 20 (${fmtPrice(res.s20)}) 上方，盤面已標出近期均線交叉點。`;
+        } else if (res.isBearTrend) {
+          statusEl.textContent = '偏空結構：收盤價跌破 EMA 20 且 EMA20 < SMA 20';
+          statusEl.style.color = cssVar('--red');
+          detailEl.textContent = `EMA 20 (${fmtPrice(res.e20)}) 位於 SMA 20 (${fmtPrice(res.s20)}) 下方，盤面已標出近期均線交叉點。`;
+        } else {
+          statusEl.textContent = '均線糾結震盪：EMA 20 與 SMA 20 尚未拉開方向';
+          statusEl.style.color = cssVar('--yellow');
+          detailEl.textContent = `EMA 20 (${fmtPrice(res.e20)}) / SMA 20 (${fmtPrice(res.s20)})，建議等待收盤明確站穩或跌破再進場。`;
+        }
+      } else if (strat === 'POI') {
+        statusEl.textContent = `已顯示最近 ${res.cleanPois.length} 個未失效 POI 供需區`;
+        statusEl.style.color = cssVar('--blue');
+        detailEl.textContent = res.cleanPois.length
+          ? res.cleanPois.map(z => `${z.type === 'BULL' ? '看漲需求區' : '看跌供給區'}：${fmtPrice(z.bottom)} ~ ${fmtPrice(z.top)}`).join(' ｜ ')
+          : '近期無明顯未回補的失衡訂單塊，切換回「不選策略」即可隱藏。';
+      } else if (strat === 'ICT_SMC') {
+        if (res.sweptLow) {
+          statusEl.textContent = '偵測到掃蕩前低流動性 (Sweep Low) 收回，留意多頭 MSS';
+          statusEl.style.color = cssVar('--green');
+        } else if (res.sweptHigh) {
+          statusEl.textContent = '偵測到掃蕩前高流動性 (Sweep High) 收回，留意空頭 MSS';
+          statusEl.style.color = cssVar('--red');
+        } else {
+          statusEl.textContent = '觀察前高 BSL 與前低 SSL 流動性池';
+          statusEl.style.color = cssVar('--yellow');
+        }
+        detailEl.textContent = `盤面已標出近期前高 (${fmtPrice(res.swingHigh)}) 與前低 (${fmtPrice(res.swingLow)}) 流動性水平線。`;
       }
-      if (state.strategy === 'ICT') {
-        const step = (c, L) => {
-          if (!c) return L ? '等掃前低' : '等掃前高';
-          const f = v => '$' + fmtPrice(Math.abs(v));
-          if (c.st === 1) return `① 已掃，等收盤${L ? '突破' : '跌破'} ${f(c.lvl)}`;
-          if (c.ok) return `②③④ 到齊，等${L ? '回踩' : '反彈'} ${f(c.e)}`;
-          return c.e === null ? 'Fib 和 OB 沒重疊，不做' : '沒有 1:2 的目標，不做';
-        };
-        const rdy = sig && [sig.curL && sig.curL.ok && '做多', sig.curS && sig.curS.ok && '做空'].filter(Boolean);
-        return show('wait', rdy && rdy.length ? `${rdy.join('、')}四條件到齊，等價格到進場價` : '等待，條件還沒到齊',
-          row('做多', sig ? step(sig.curL, true) : '資料不足', 'pos-green') + row('做空', sig ? step(sig.curS, false) : '資料不足', 'pos-red') +
-          '① Sweep ② MSS ③ Fib ④ OB，少一個都不做。');
+    }
+
+    function getEffectiveSide() {
+      return state.posSide || 'LONG';
+    }
+
+    function getEffectiveBasePrice() {
+      return (state.posSide && state.posSymbol === state.symbol && state.entryPrice > 0)
+        ? state.entryPrice
+        : state.currentPrice;
+    }
+
+    function getEffectiveQtyAndMargin() {
+      if (state.posSide && state.posSymbol === state.symbol && state.posQty > 0) {
+        return { qty: state.posQty, margin: state.usedMargin };
       }
-      const px = state.currentPrice;
-      const dist = p => (Math.abs(p - px) / px * 100).toFixed(2) + '%';
-      const b = sig && sig.below, a = sig && sig.above;
-      show('wait', '等待，還沒到進場位置',
-        (a ? row('上方紅色 POI', `$${fmtPrice(a.bottom)}（差 ${dist(a.bottom)}）`, 'pos-red') : row('上方紅色 POI', '無')) +
-        (b ? row('下方綠色 POI', `$${fmtPrice(b.top)}（差 ${dist(b.top)}）`, 'pos-green') : row('下方綠色 POI', '無')) +
-        '碰到綠色找做多，碰到紅色找做空，中間不追價。');
+      const avail = Math.max(0, state.balance - state.usedMargin);
+      const margin = avail * (state.marginPct / 100);
+      const qty = state.currentPrice > 0 ? (margin * state.leverage) / state.currentPrice : 0;
+      return { qty, margin };
+    }
+
+    function computeTargetPrice(isTP) {
+      const mode = document.getElementById(isTP ? 'tpMode' : 'slMode').value;
+      const val = parseFloat(document.getElementById(isTP ? 'tpValue' : 'slValue').value);
+      if (mode === 'NONE' || isNaN(val) || val <= 0) return null;
+
+      const side = getEffectiveSide();
+      const basePx = getEffectiveBasePrice();
+      const { qty, margin } = getEffectiveQtyAndMargin();
+      if (!basePx || basePx <= 0) return null;
+
+      if (mode === 'PRICE') {
+        return val;
+      }
+
+      let targetPnl = 0;
+      if (mode === 'PCT') {
+        targetPnl = margin * (val / 100);
+      } else if (mode === 'AMT') {
+        targetPnl = val;
+      }
+      if (qty <= 0) return null;
+
+      const deltaPx = targetPnl / qty;
+      if (isTP) {
+        return side === 'LONG' ? basePx + deltaPx : Math.max(0.0000001, basePx - deltaPx);
+      } else {
+        return side === 'LONG' ? Math.max(0.0000001, basePx - deltaPx) : basePx + deltaPx;
+      }
+    }
+
+    function onTpSlInputChange() {
+      const tpPx = computeTargetPrice(true);
+      const slPx = computeTargetPrice(false);
+      const side = getEffectiveSide();
+      const basePx = getEffectiveBasePrice();
+      const { qty } = getEffectiveQtyAndMargin();
+
+      const tpPrev = document.getElementById('tpPreviewText');
+      const tpPnlEl = document.getElementById('tpEstPnlText');
+      if (tpPx !== null && basePx > 0 && qty > 0) {
+        const est = (side === 'LONG' ? (tpPx - basePx) : (basePx - tpPx)) * qty;
+        tpPrev.textContent = `預估止盈觸發價：$${fmtPrice(tpPx)}`;
+        tpPnlEl.textContent = `${est >= 0 ? '+' : ''}$${est.toFixed(2)}`;
+      } else {
+        tpPrev.textContent = '預估止盈觸發價：--';
+        tpPnlEl.textContent = '--';
+      }
+
+      const slPrev = document.getElementById('slPreviewText');
+      const slPnlEl = document.getElementById('slEstPnlText');
+      if (slPx !== null && basePx > 0 && qty > 0) {
+        const est = (side === 'LONG' ? (slPx - basePx) : (basePx - slPx)) * qty;
+        slPrev.textContent = `預估止損觸發價：$${fmtPrice(slPx)}`;
+        slPnlEl.textContent = `${est >= 0 ? '+' : ''}$${est.toFixed(2)}`;
+      } else {
+        slPrev.textContent = '預估止損觸發價：--';
+        slPnlEl.textContent = '--';
+      }
+    }
+
+    function applyTpSlToPosition() {
+      const tpPx = computeTargetPrice(true);
+      const slPx = computeTargetPrice(false);
+
+      if (state.posSide && state.posSymbol === state.symbol) {
+        if (tpPx !== null) {
+          if ((state.posSide === 'LONG' && tpPx <= state.currentPrice) ||
+              (state.posSide === 'SHORT' && tpPx >= state.currentPrice)) {
+            alert('止盈價格必須優於目前現價（做多需高於現價、做空需低於現價）。');
+            return;
+          }
+        }
+        if (slPx !== null) {
+          if ((state.posSide === 'LONG' && slPx >= state.currentPrice) ||
+              (state.posSide === 'SHORT' && slPx <= state.currentPrice)) {
+            alert('止損價格必須設在虧損方向（做多需低於現價、做空需高於現價）。');
+            return;
+          }
+        }
+      }
+
+      state.tpPrice = tpPx;
+      state.slPrice = slPx;
+      drawChart();
+      updateUI();
+    }
+
+    function clearTpSlInputs() {
+      document.getElementById('tpMode').value = 'NONE';
+      document.getElementById('tpValue').value = '';
+      document.getElementById('slMode').value = 'NONE';
+      document.getElementById('slValue').value = '';
+      state.tpPrice = null;
+      state.slPrice = null;
+      onTpSlInputChange();
+      drawChart();
     }
 
     function drawChart() {
@@ -986,74 +1132,66 @@
       const all = state.visibleCandles;
       if (!all || !all.length) return;
 
-      const ema21All = calcEMAArray(all, 21);
-      const ema55All = calcEMAArray(all, 55);
-      const ema144All = calcEMAArray(all, 144);
+      const ema20All = calcEMAArray(all, 20);
+      const sma20All = calcSMAArray(all, 20);
 
-      const showCount = Math.min(95, all.length);
-      const startIdx = all.length - showCount;
-      const candles = all.slice(startIdx);
-      const ema21 = ema21All.slice(startIdx);
-      const ema55 = ema55All.slice(startIdx);
-      const ema144 = ema144All.slice(startIdx);
-      const poiZones = state.showPOI && state.strategy !== 'ICT' ? detectPOIZones(candles) : [];
-      const chartSig = currentSignal();
-      const hint = state.posSide ? null : activeHint(chartSig);
-      if (hint && hint.zone && state.showPOI) {
-        // 提示用到的進場區與目標區一定要畫出來
-        [hint.zone, hint.targetZone].forEach(z => {
-          if (z && !poiZones.some(q => q.type === z.type && q.startIndex === z.startIndex)) poiZones.push(z);
-        });
-      }
+      const showCount = Math.min(state.viewCount, all.length);
+      const maxOffset = Math.max(0, all.length - showCount);
+      const offset = Math.min(maxOffset, Math.max(0, state.panOffsetBars));
+      const endIdx = all.length - offset;
+      const startIdx = Math.max(0, endIdx - showCount);
 
-      const padL = 14, padR = 92, padT = 22, padB = 28;
+      const candles = all.slice(startIdx, endIdx);
+      const ema20 = ema20All.slice(startIdx, endIdx);
+      const sma20 = sma20All.slice(startIdx, endIdx);
+      const stratRes = state.activeStrategy !== 'NONE'
+        ? analyzeStrategies(candles, ema20, sma20)
+        : null;
+
+      const padL = 14, padR = 96, padT = 26, padB = 28;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
 
       let minP = Infinity, maxP = -Infinity;
       candles.forEach((c, i) => {
-        minP = Math.min(minP, c.low, ema21[i], ema55[i], ema144[i]);
-        maxP = Math.max(maxP, c.high, ema21[i], ema55[i], ema144[i]);
+        minP = Math.min(minP, c.low, ema20[i], sma20[i]);
+        maxP = Math.max(maxP, c.high, ema20[i], sma20[i]);
       });
 
       const hasPosOnCurrentSym = state.posSide && state.posSymbol === state.symbol && state.entryPrice > 0;
       const liq = hasPosOnCurrentSym ? getLiquidationPrice() : null;
+
       if (hasPosOnCurrentSym) {
         minP = Math.min(minP, state.entryPrice);
         maxP = Math.max(maxP, state.entryPrice);
+        if (state.tpPrice && state.tpPrice > minP * 0.7 && state.tpPrice < maxP * 1.3) {
+          minP = Math.min(minP, state.tpPrice);
+          maxP = Math.max(maxP, state.tpPrice);
+        }
+        if (state.slPrice && state.slPrice > minP * 0.7 && state.slPrice < maxP * 1.3) {
+          minP = Math.min(minP, state.slPrice);
+          maxP = Math.max(maxP, state.slPrice);
+        }
         if (liq && liq > minP * 0.75 && liq < maxP * 1.25) {
           minP = Math.min(minP, liq);
           maxP = Math.max(maxP, liq);
         }
       }
 
-      const plan = hasPosOnCurrentSym && state.strategy !== 'OFF' ? state.plan : null;
-      const guide = plan ? { sl: planStop(plan), tp: plan.tp } : hint;
-      let setups = [];
-      if (state.strategy === 'ICT') {
-        if (plan && plan.setup) setups = [plan.setup];
-        else if (hint && hint.setup) setups = [hint.setup];
-        else if (chartSig) setups = [chartSig.curL, chartSig.curS].filter(Boolean);
-      }
-      const span = maxP - minP, lo0 = minP, hi0 = maxP;
-      const levels = guide ? [guide.sl, guide.tp] : [];
-      setups.forEach(q => { if (q.ok) levels.push(q.sl * q.dir, q.tp * q.dir); });
-      levels.forEach(p => {
-        if (p > lo0 - span * 0.6 && p < hi0 + span * 0.6) { minP = Math.min(minP, p); maxP = Math.max(maxP, p); }
-      });
-
-      const range = Math.max(1e-9, maxP - minP);
-      minP -= range * 0.06;
-      maxP += range * 0.06;
+      const rawRange = Math.max(1e-9, maxP - minP);
+      const midP = (maxP + minP) / 2 + state.yPanPrice;
+      const halfSpan = (rawRange * 1.14 * state.yZoom) / 2;
+      minP = midP - halfSpan;
+      maxP = midP + halfSpan;
+      lastComputedSpan = maxP - minP;
 
       const priceToY = p => padT + ((maxP - p) / (maxP - minP)) * plotH;
       const yToPrice = y => maxP - ((y - padT) / plotH) * (maxP - minP);
-      const stepX = plotW / showCount;
+      const stepX = plotW / candles.length;
 
-      // 網格與右側價格刻度
-      ctx.strokeStyle = '#141923';
+      ctx.strokeStyle = cssVar('--grid-line');
       ctx.lineWidth = 1;
-      ctx.fillStyle = '#9ba3af';
+      ctx.fillStyle = cssVar('--axis-text');
       ctx.font = '11px monospace';
       ctx.textAlign = 'left';
 
@@ -1068,37 +1206,60 @@
         ctx.fillText(fmtPrice(p), W - padR + 6, y + 4);
       }
 
-      // 底部時間刻度
       ctx.textAlign = 'center';
-      for (let i = 0; i < showCount; i += 15) {
+      const timeStep = Math.max(8, Math.floor(candles.length / 6));
+      for (let i = 0; i < candles.length; i += timeStep) {
         const x = padL + i * stepX + stepX / 2;
         ctx.fillText(formatTime(candles[i].time), x, H - 8);
       }
 
-      // 1) 繪製 POI 需求區 / 供給區色塊
-      poiZones.forEach(z => {
-        const xStart = padL + z.startIndex * stepX;
-        const xEnd = W - padR;
-        const yTop = Math.max(padT, priceToY(z.top));
-        const yBot = Math.min(H - padB, priceToY(z.bottom));
-        if (yBot <= yTop) return;
+      if (stratRes && state.activeStrategy === 'POI') {
+        stratRes.cleanPois.forEach(z => {
+          const xStart = padL + z.startIndex * stepX;
+          const xEnd = W - padR;
+          const yTop = Math.max(padT, priceToY(z.top));
+          const yBot = Math.min(H - padB, priceToY(z.bottom));
+          if (yBot <= yTop) return;
 
-        const isBull = z.type === 'BULL';
-        ctx.fillStyle = isBull ? 'rgba(0, 200, 83, 0.16)' : 'rgba(255, 59, 48, 0.16)';
-        ctx.strokeStyle = isBull ? 'rgba(0, 200, 83, 0.65)' : 'rgba(255, 59, 48, 0.65)';
-        ctx.lineWidth = 1;
+          const isBull = z.type === 'BULL';
+          ctx.fillStyle = isBull ? 'rgba(0, 200, 83, 0.14)' : 'rgba(255, 59, 48, 0.14)';
+          ctx.strokeStyle = isBull ? 'rgba(0, 200, 83, 0.7)' : 'rgba(255, 59, 48, 0.7)';
+          ctx.lineWidth = 1;
+          ctx.fillRect(xStart, yTop, xEnd - xStart, yBot - yTop);
+          ctx.strokeRect(xStart, yTop, xEnd - xStart, yBot - yTop);
 
-        ctx.fillRect(xStart, yTop, xEnd - xStart, yBot - yTop);
-        ctx.strokeRect(xStart, yTop, xEnd - xStart, yBot - yTop);
+          ctx.fillStyle = isBull ? '#00c853' : '#ff3b30';
+          ctx.font = 'bold 10.5px monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(`${isBull ? '看漲POI' : '看跌POI'} (${fmtPrice(z.bottom)}-${fmtPrice(z.top)})`, xEnd - 6, yTop + 12);
+        });
+      }
 
-        ctx.fillStyle = isBull ? '#00e676' : '#ff6b6b';
-        ctx.font = 'bold 10px monospace';
-        ctx.textAlign = 'right';
-        const tag = `${isBull ? '看漲POI' : '看跌POI'}${z.hasFVG ? '+FVG' : ''} (${fmtPrice(z.bottom)}-${fmtPrice(z.top)})`;
-        ctx.fillText(tag, xEnd - 6, yTop + 12);
-      });
+      if (stratRes && state.activeStrategy === 'ICT_SMC') {
+        function drawLiquidityLevel(idx, price, color, text) {
+          if (price < minP || price > maxP) return;
+          const x1 = padL + idx * stepX;
+          const x2 = W - padR;
+          const y = priceToY(price);
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y);
+          ctx.lineTo(x2, y);
+          ctx.stroke();
+          ctx.restore();
 
-      // 2) 繪製 EMA 均線（EMA 21=紅、EMA 55=藍、EMA 144=白）
+          ctx.fillStyle = color;
+          ctx.font = 'bold 10.5px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${text} $${fmtPrice(price)}`, x1 + 4, y - 4);
+        }
+        drawLiquidityLevel(stratRes.swingHighIdx, stratRes.swingHigh, '#ff3b30', 'BSL 前高流動性');
+        drawLiquidityLevel(stratRes.swingLowIdx, stratRes.swingLow, '#00c853', 'SSL 前低流動性');
+      }
+
       function drawLine(arr, color, width = 1.7) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
@@ -1111,19 +1272,17 @@
         });
         ctx.stroke();
       }
-      drawLine(ema144, '#ffffff', 2.0);
-      drawLine(ema55, '#2997ff', 1.7);
-      drawLine(ema21, '#ff3b30', 1.7);
+      drawLine(sma20, '#2997ff', 1.65);
+      drawLine(ema20, '#ff3b30', 1.75);
 
-      // 3) 繪製 K 線（綠漲紅跌）
-      const bodyW = Math.max(3, stepX * 0.64);
+      const bodyW = Math.max(2.5, stepX * 0.64);
       candles.forEach((c, i) => {
         const xCenter = padL + i * stepX + stepX / 2;
         const isUp = c.close >= c.open;
         const color = isUp ? '#00c853' : '#ff3b30';
 
         ctx.strokeStyle = color;
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
         ctx.moveTo(xCenter, priceToY(c.high));
         ctx.lineTo(xCenter, priceToY(c.low));
@@ -1137,125 +1296,101 @@
         ctx.fillRect(xCenter - bodyW / 2, top, bodyW, h);
       });
 
-      // ICT 標示：前低、Sweep、MSS、Fib、OB、進場、Buyside
-      const placed = [];
-      const tag = (x, y, text, color, align = 'left') => {
-        ctx.font = 'bold 11px sans-serif';
-        const w = ctx.measureText(text).width + 8;
-        let left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-        left = Math.max(padL, Math.min(W - padR - w, left));
-        for (let n = 0; n < 12 && placed.some(q => left < q.x + q.w && left + w > q.x && Math.abs(y - q.y) < 16); n++) y += 16;
-        y = Math.max(padT + 8, Math.min(H - padB - 8, y));
-        placed.push({ x: left, w, y });
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(left, y - 8, w, 16);
-        ctx.fillStyle = color;
-        ctx.textAlign = 'left';
-        ctx.fillText(text, left + 4, y + 4);
-      };
-      const xOf = time => {
-        const i = candles.findIndex(c => c.time >= time);
-        return padL + (i < 0 ? showCount - 1 : i) * stepX + stepX / 2;
-      };
-      setups.forEach(q => {
-        const d = q.dir, L = d === 1, right = W - padR;
-        const Y = v => priceToY(v * d);
-        const P = v => fmtPrice(Math.abs(v));
-        const main = L ? '#00e676' : '#ff6b6b';
-        const seg = (x1, x2, v, color, dash = [], w = 1.3) => {
-          ctx.save();
-          ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash);
-          ctx.beginPath(); ctx.moveTo(x1, Y(v)); ctx.lineTo(x2, Y(v)); ctx.stroke();
-          ctx.restore();
-        };
-        const xe = xOf(q.T.ext);
-        if (q.st >= 2) {
-          const rect = (x, v1, v2, fill, stroke) => {
-            const y1 = Math.min(Y(v1), Y(v2)), h = Math.max(2, Math.abs(Y(v1) - Y(v2)));
-            ctx.fillStyle = fill; ctx.fillRect(x, y1, right - x, h);
-            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.strokeRect(x, y1, right - x, h); }
-          };
-          if (q.ob !== null) rect(xOf(q.T.ob) - stepX / 2, q.obH, q.obL, 'rgba(160,168,184,0.22)', 'rgba(160,168,184,0.6)');
-          if (q.e !== null) rect(xe, q.e, q.b, 'rgba(255,214,10,0.28)', '#ffd60a');
-          [q.f5, q.f6, q.f7].forEach(v => seg(xe, right, v, '#d4af37', [5, 4]));
-        }
-        seg(xOf(q.T.plt), xe, q.pl, '#e5e7eb');
-        seg(xOf(q.T.lt), q.st === 1 ? right : xOf(q.T.mt), q.lvl, '#e5e7eb', q.st === 1 ? [5, 4] : []);
-        if (q.ok) {
-          seg(xOf(q.T.tpT), right, q.tp, '#e5e7eb', [], 1.6);
-          seg(q.st === 3 ? xOf(q.T.t) : xe, right, q.e, main, [], 2.4);
-        }
-        if (q.ok) {
-          tag(right, Y(q.e), `${L ? '▲ 多單' : '▼ 空單'}${q.st === 3 ? '進場' : '掛單'} ${P(q.e)}`, main, 'right');
-          tag(padL + plotW * 0.45, Y(q.tp) + (L ? -11 : 11), `⑤ ${L ? 'Buyside' : 'Sellside'} 停利 ${P(q.tp)}`, '#ffffff');
-        }
-        tag(xe, Y(q.low) + (L ? 13 : -13), `① Sweep ${P(q.low)}`, main, 'center');
-        tag(xOf(q.T.plt), Y(q.pl) + (L ? 11 : -11), `${L ? '前低' : '前高'} ${P(q.pl)}`, '#e5e7eb', 'right');
-        tag(xOf(q.T.lt), Y(q.lvl) + (L ? -11 : 11), q.st === 1 ? `等收盤${L ? '突破' : '跌破'} = MSS ${P(q.lvl)}` : `② MSS ${P(q.lvl)}`, '#e5e7eb', 'center');
-        if (q.st >= 2) {
-          tag(xe - 6, Y(q.f6), `③ Fib 0.618  ${P(q.f6)}`, '#ffd60a', 'right');
-          tag(xe - 6, Y(q.f7), `Fib 0.79  ${P(q.f7)}`, '#ffd60a', 'right');
-          if (q.ob !== null) tag(xe + 14, (Y(q.obH) + Y(q.obL)) / 2, `④ OB ${P(L ? q.obL : q.obH)} - ${P(L ? q.obH : q.obL)}`, '#cbd5e1');
-        }
-      });
+      if (stratRes && state.activeStrategy === 'EMA_DIR') {
+        stratRes.emaSignals.forEach(sig => {
+          const x = padL + sig.idx * stepX + stepX / 2;
+          const y = priceToY(sig.price) + (sig.type === 'LONG' ? 16 : -12);
+          ctx.fillStyle = sig.type === 'LONG' ? '#00c853' : '#ff3b30';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(sig.type === 'LONG' ? '▲金叉' : '▼死叉', x, y);
+        });
+      }
 
-      // POI 首次回踩記號
-      const marks = new Map(getMarks().map(m => [m.time, m.side]));
-      ctx.font = 'bold 13px sans-serif';
-      ctx.textAlign = 'center';
-      candles.forEach((c, i) => {
-        const side = marks.get(c.time);
-        if (!side) return;
-        ctx.fillStyle = side === 'LONG' ? '#00e676' : '#ff6b6b';
-        ctx.fillText(side === 'LONG' ? '▲' : '▼', padL + i * stepX + stepX / 2, side === 'LONG' ? priceToY(c.low) + 15 : priceToY(c.high) - 6);
-      });
+      const usedLabelYs = [];
+      function placeLabelY(rawY) {
+        let y = Math.min(H - padB - 9, Math.max(padT + 9, rawY));
+        for (let k = 0; k < 10; k++) {
+          const collide = usedLabelYs.some(uy => Math.abs(uy - y) < 18);
+          if (!collide) break;
+          y += 18;
+        }
+        usedLabelYs.push(y);
+        return y;
+      }
 
-      // 4) 繪製水平價格標記線
-      function drawTagLine(price, color, label, dashed = true) {
+      function drawRightAxisPill(price, bgColor, textColor = '#ffffff') {
         if (price < minP || price > maxP) return;
+        const y = placeLabelY(priceToY(price));
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(W - padR + 2, y - 8.5, padR - 4, 17);
+        ctx.fillStyle = textColor;
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(fmtPrice(price), W - padR + 5, y + 3.5);
+      }
+
+      function drawTagLine(price, color, label, textColor = '#ffffff') {
+        if (!price || price < minP || price > maxP) return;
         const y = priceToY(price);
         ctx.save();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 1.5;
-        if (dashed) ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.moveTo(padL, y);
         ctx.lineTo(W - padR, y);
         ctx.stroke();
         ctx.restore();
 
+        drawRightAxisPill(price, color, textColor);
         ctx.fillStyle = color;
-        ctx.fillRect(W - padR + 2, y - 9, padR - 4, 18);
-        ctx.fillStyle = color === '#ffd60a' ? '#000' : '#fff';
-        ctx.font = 'bold 11px monospace';
+        ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(fmtPrice(price), W - padR + 5, y + 4);
-
-        ctx.fillStyle = color;
-        ctx.fillText(label, padL + 6, y - 5);
+        ctx.fillText(label, padL + 6, y - 4);
       }
 
-      if (guide) {
-        drawTagLine(guide.sl, '#c2410c', '提示停損', true);
-        drawTagLine(guide.tp, '#15803d', '提示停利', true);
-      }
-      drawTagLine(state.currentPrice, '#2997ff', '現價', true);
+      const lastEma20 = ema20[ema20.length - 1];
+      const lastSma20 = sma20[sma20.length - 1];
+
+      drawTagLine(state.currentPrice, '#2997ff', '現價');
       if (hasPosOnCurrentSym) {
-        drawTagLine(state.entryPrice, '#ffd60a', `均價 (${state.posSide})`, true);
-        if (liq && liq > 0) {
-          drawTagLine(liq, '#ff3b30', '強平價', true);
-        }
+        drawTagLine(state.entryPrice, '#ffd60a', `均價 (${state.posSide})`, '#000000');
+        if (state.tpPrice) drawTagLine(state.tpPrice, '#00c853', '止盈 TP');
+        if (state.slPrice) drawTagLine(state.slPrice, '#ff3b30', '止損 SL');
+        if (liq && liq > 0) drawTagLine(liq, '#d946ef', '強平價');
       }
 
-      // 5) 滑鼠十字準星查價
+      drawRightAxisPill(lastEma20, '#ff3b30', '#ffffff');
+      drawRightAxisPill(lastSma20, '#2997ff', '#ffffff');
+
+      const activeIdx = (state.hoverX !== null && state.hoverX >= padL && state.hoverX <= W - padR)
+        ? Math.min(candles.length - 1, Math.max(0, Math.floor((state.hoverX - padL) / stepX)))
+        : candles.length - 1;
+      const hudCandle = candles[activeIdx];
+      const hudEma = ema20[activeIdx];
+      const hudSma = sma20[activeIdx];
+
+      ctx.fillStyle = cssVar('--hud-bg');
+      ctx.fillRect(padL + 4, padT + 2, 470, 42);
+      ctx.font = '12px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = cssVar('--text');
+      ctx.fillText(
+        `${formatTime(hudCandle.time)}  開:${fmtPrice(hudCandle.open)}  高:${fmtPrice(hudCandle.high)}  低:${fmtPrice(hudCandle.low)}  收:${fmtPrice(hudCandle.close)}`,
+        padL + 10,
+        padT + 18
+      );
+      ctx.fillStyle = '#ff3b30';
+      ctx.fillText(`EMA 20: ${fmtPrice(hudEma)}`, padL + 10, padT + 36);
+      ctx.fillStyle = '#2997ff';
+      ctx.fillText(`SMA 20: ${fmtPrice(hudSma)}`, padL + 175, padT + 36);
+
       if (state.hoverX !== null && state.hoverY !== null &&
           state.hoverX >= padL && state.hoverX <= W - padR &&
           state.hoverY >= padT && state.hoverY <= H - padB) {
-        const idx = Math.min(showCount - 1, Math.max(0, Math.floor((state.hoverX - padL) / stepX)));
-        const c = candles[idx];
-
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+        ctx.strokeStyle = state.theme === 'dark' ? 'rgba(255,255,255,0.32)' : 'rgba(15,23,42,0.28)';
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(state.hoverX, padT);
@@ -1264,30 +1399,17 @@
         ctx.lineTo(W - padR, state.hoverY);
         ctx.stroke();
         ctx.restore();
-
-        ctx.fillStyle = 'rgba(13, 17, 23, 0.94)';
-        ctx.fillRect(padL + 6, padT + 4, 510, 22);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '12px monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(
-          `${formatTime(c.time)}  O:${fmtPrice(c.open)}  H:${fmtPrice(c.high)}  L:${fmtPrice(c.low)}  C:${fmtPrice(c.close)}`,
-          padL + 12,
-          padT + 19
-        );
       }
     }
 
     function mapBybitInterval(tf) {
       const m = { '15m': '15', '30m': '30', '1h': '60', '4h': '240', '6h': '360' };
-      return m[tf] || '60';
+      return m[tf] || '15';
     }
 
-    async function fetchKlines(sym, tf, limit = 300, allowSim = true) {
-      const stale = () => sym !== state.symbol || tf !== state.timeframe;
+    async function fetchKlines(sym, tf, limit = 350) {
       const badge = document.getElementById('connBadge');
 
-      // 1. 嘗試 Binance 合約與現貨
       const binanceUrls = [
         `https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${limit}`,
         `https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${tf}&limit=${limit}`
@@ -1298,8 +1420,6 @@
           if (!res.ok) continue;
           const raw = await res.json();
           if (Array.isArray(raw) && raw.length > 10) {
-            if (stale()) return null;
-            state.source = 'binance';
             badge.textContent = `已連線即時盤面 (${sym})`;
             badge.className = 'badge';
             return raw.map(k => ({
@@ -1313,7 +1433,6 @@
         } catch (e) {}
       }
 
-      // 2. 備援嘗試 Bybit 公開 K 線（支援部分新幣與黃金合約）
       try {
         const bybitTf = mapBybitInterval(tf);
         const bybitRes = await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=${bybitTf}&limit=${limit}`);
@@ -1321,8 +1440,6 @@
           const j = await bybitRes.json();
           const list = j?.result?.list;
           if (Array.isArray(list) && list.length > 10) {
-            if (stale()) return null;
-            state.source = 'bybit';
             badge.textContent = `已連線 Bybit 盤面 (${sym})`;
             badge.className = 'badge';
             return list.reverse().map(k => ({
@@ -1336,26 +1453,19 @@
         }
       } catch (e) {}
 
-      // 3. 離線備援模擬盤面（代幣化美股或未上市合約自動啟動）
-      if (stale()) return null;
-      badge.className = 'badge warn';
-      if (!allowSim) {
-        badge.textContent = `連線中斷，價格暫停 (${sym})`;
-        return null;
-      }
-      state.source = 'sim';
       badge.textContent = `模擬行情模式 (${sym})`;
+      badge.className = 'badge warn';
       return generateFallbackCandles(sym, limit);
     }
 
     function generateFallbackCandles(sym, count) {
       const meta = getMeta(sym);
       const now = Math.floor(Date.now() / 1000);
-      const step = TF_SEC[state.timeframe] || 3600;
+      const step = 900;
       let price = meta.fallbackPrice;
       const list = [];
       for (let i = count; i > 0; i--) {
-        const t = now - (i - 1) * step;
+        const t = now - i * step;
         const change = (Math.random() - 0.49) * meta.step;
         const open = price;
         const close = Math.max(meta.fallbackPrice * 0.05, open + change);
@@ -1368,14 +1478,6 @@
     }
 
     async function fetchLiveTicker(sym) {
-      if (state.source === 'sim') return null;
-      if (state.source === 'bybit') {
-        try {
-          const r = await fetch(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${sym}`);
-          const p = parseFloat((await r.json())?.result?.list?.[0]?.lastPrice);
-          return p > 0 ? p : null;
-        } catch (e) { return null; }
-      }
       try {
         const res = await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${sym}`);
         if (res.ok) {
@@ -1397,21 +1499,20 @@
 
     async function loadMarketData() {
       stopTimers();
-      const loadId = ++state.loadId;
       const meta = getMeta();
       document.getElementById('pageTitleSym').textContent = `${meta.icon} ${state.symbol}`;
       document.getElementById('mPriceLabel').textContent = `當前 ${meta.coin} 價格`;
       document.getElementById('mPosLabel').textContent = `持倉方向 / 規模 (${state.posSymbol ? getMeta(state.posSymbol).coin : meta.coin})`;
 
-      const candles = await fetchKlines(state.symbol, state.timeframe, 300);
-      if (!candles || loadId !== state.loadId) return;
+      const candles = await fetchKlines(state.symbol, state.timeframe, 350);
       state.allCandles = candles;
+      resetView();
 
       if (state.mode === 'live') {
         renderCandles(candles);
         startLiveLoop();
       } else {
-        state.replayIndex = Math.min(120, candles.length - 1);
+        state.replayIndex = Math.min(140, candles.length - 1);
         renderCandles(candles.slice(0, state.replayIndex + 1));
         updateReplayProgress();
       }
@@ -1422,54 +1523,28 @@
       state.visibleCandles = candles;
       const last = candles[candles.length - 1];
       onPriceTick(last.close, formatTime(last.time));
+      updateStrategySidebar();
       drawChart();
     }
 
     function startLiveLoop() {
       const symAtStart = state.symbol;
-      const loadId = state.loadId;
       const meta = getMeta(symAtStart);
-      const tfSec = TF_SEC[state.timeframe] || 3600;
-      let busy = false;
       state.liveTimer = setInterval(async () => {
-        if (busy || loadId !== state.loadId || !state.allCandles.length) return;
-        busy = true;
-        try {
-          let last = state.allCandles[state.allCandles.length - 1];
-          // 換新 K 線：真實行情重新抓，模擬行情自己接一根
-          if (Date.now() / 1000 >= last.time + tfSec) {
-            if (state.source === 'sim') {
-              state.allCandles.push({ time: last.time + tfSec, open: last.close, high: last.close, low: last.close, close: last.close });
-            } else {
-              const fresh = await fetchKlines(symAtStart, state.timeframe, 300, false);
-              if (!fresh || loadId !== state.loadId) return;
-              state.allCandles = fresh;
-            }
-            state.visibleCandles = state.allCandles;
-            last = state.allCandles[state.allCandles.length - 1];
-          }
-          const livePrice = await fetchLiveTicker(symAtStart);
-          if (loadId !== state.loadId) return;
-          const jitter = (Math.random() - 0.5) * meta.step * 0.08;
-          // 真實行情抓不到報價時維持原價，不用亂數代替
-          const nextPrice = livePrice ?? (state.source === 'sim' ? Math.max(meta.fallbackPrice * 0.02, last.close + jitter) : last.close);
+        if (state.mode !== 'live' || state.symbol !== symAtStart || !state.allCandles.length) return;
+        const livePrice = await fetchLiveTicker(symAtStart);
+        const last = state.allCandles[state.allCandles.length - 1];
+        const jitter = (Math.random() - 0.5) * meta.step * 0.08;
+        const nextPrice = livePrice ?? Math.max(meta.fallbackPrice * 0.02, last.close + jitter);
 
-          last.close = nextPrice;
-          last.high = Math.max(last.high, nextPrice);
-          last.low = Math.min(last.low, nextPrice);
+        last.close = nextPrice;
+        last.high = Math.max(last.high, nextPrice);
+        last.low = Math.min(last.low, nextPrice);
 
-          onPriceTick(nextPrice, formatTime(Math.floor(Date.now() / 1000)) + ' (即時)');
-          drawChart();
-        } finally { busy = false; }
+        onPriceTick(nextPrice, formatTime(Math.floor(Date.now() / 1000)) + ' (即時)');
+        updateStrategySidebar();
+        drawChart();
       }, 2500);
-    }
-
-    function togglePOI() {
-      state.showPOI = !state.showPOI;
-      const btn = document.getElementById('poiToggleBtn');
-      btn.classList.toggle('active', state.showPOI);
-      btn.textContent = `POI 區域: ${state.showPOI ? '開' : '關'}`;
-      drawChart();
     }
 
     function onSelectSymbol() {
@@ -1478,7 +1553,7 @@
       if (state.posSide && state.posSymbol && state.posSymbol !== sym) {
         const curCoin = getMeta(state.posSymbol).coin;
         const nextCoin = getMeta(sym).coin;
-        if (!confirm(`目前仍有 ${curCoin} 持倉未平倉，切換到 ${nextCoin} 後圖表均價/強平線只會顯示在 ${curCoin} 頁面。確定切換嗎？`)) {
+        if (!confirm(`目前仍有 ${curCoin} 持倉未平倉，切換到 ${nextCoin} 後圖表均價/止盈止損線只會顯示在 ${curCoin} 頁面。確定切換嗎？`)) {
           sel.value = state.symbol;
           return;
         }
@@ -1488,7 +1563,6 @@
     }
 
     function switchMode(mode) {
-      if (mode !== state.mode) state.plan = null;
       state.mode = mode;
       document.getElementById('modeLiveBtn').classList.toggle('active', mode === 'live');
       document.getElementById('modeReplayBtn').classList.toggle('active', mode === 'replay');
@@ -1578,16 +1652,34 @@
       document.getElementById('barTimeInfo').textContent =
         `最新時間：${timeStr} ｜ 手續費 0.05% ｜ 維持保證金率 0.5%`;
 
-      const liq = getLiquidationPrice();
-      if (liq !== null && state.posSymbol === state.symbol) {
-        if ((state.posSide === 'LONG' && price <= liq) ||
-            (state.posSide === 'SHORT' && price >= liq)) {
-          liquidatePosition(liq);
-          return;
+      onTpSlInputChange();
+
+      if (state.posSide && state.posSymbol === state.symbol) {
+        if (state.tpPrice !== null) {
+          if ((state.posSide === 'LONG' && price >= state.tpPrice) ||
+              (state.posSide === 'SHORT' && price <= state.tpPrice)) {
+            closeAll(`觸發止盈 TP ($${fmtPrice(state.tpPrice)})`);
+            return;
+          }
+        }
+        if (state.slPrice !== null) {
+          if ((state.posSide === 'LONG' && price <= state.slPrice) ||
+              (state.posSide === 'SHORT' && price >= state.slPrice)) {
+            closeAll(`觸發止損 SL ($${fmtPrice(state.slPrice)})`);
+            return;
+          }
+        }
+
+        const liq = getLiquidationPrice();
+        if (liq !== null) {
+          if ((state.posSide === 'LONG' && price <= liq) ||
+              (state.posSide === 'SHORT' && price >= liq)) {
+            liquidatePosition(liq);
+            return;
+          }
         }
       }
 
-      checkPlan(price);
       updateUI();
     }
 
@@ -1614,13 +1706,7 @@
       const netMargin = marginToUse - fee;
       const addQty = (netMargin * state.leverage) / state.currentPrice;
 
-      const hint = activeHint(currentSignal());
       if (!state.posSide) {
-        state.plan = hint && hint.side === side
-          ? { side, entry: state.currentPrice, sl: hint.sl, tp: hint.tp, risk: hint.risk, be: false, status: null,
-              setup: hint.setup || null,
-              openTime: state.visibleCandles[state.visibleCandles.length - 1].time }
-          : null;
         state.posSide = side;
         state.posSymbol = state.symbol;
         state.posQty = addQty;
@@ -1634,7 +1720,14 @@
       }
 
       state.balance -= fee;
+
+      const tpPx = computeTargetPrice(true);
+      const slPx = computeTargetPrice(false);
+      state.tpPrice = tpPx;
+      state.slPrice = slPx;
+
       addLog('首單/加倉', side, state.currentPrice, addQty, netMargin, fee, 0);
+      onTpSlInputChange();
       updateUI();
       drawChart();
     }
@@ -1664,7 +1757,13 @@
       state.usedMargin += netMargin;
       state.balance -= fee;
 
+      const tpMode = document.getElementById('tpMode').value;
+      const slMode = document.getElementById('slMode').value;
+      if (tpMode === 'PCT' || tpMode === 'AMT') state.tpPrice = computeTargetPrice(true);
+      if (slMode === 'PCT' || slMode === 'AMT') state.slPrice = computeTargetPrice(false);
+
       addLog(`滾倉 (${Math.round(ratio * 100)}%浮盈)`, state.posSide, state.currentPrice, addQty, netMargin, fee, 0);
+      onTpSlInputChange();
       updateUI();
       drawChart();
     }
@@ -1682,6 +1781,7 @@
       state.posQty -= closeQty;
 
       addLog('減倉 50%', state.posSide, px, -closeQty, -state.usedMargin, fee, realized);
+      onTpSlInputChange();
       updateUI();
       drawChart();
     }
@@ -1701,6 +1801,9 @@
       state.posQty = 0;
       state.entryPrice = 0;
       state.usedMargin = 0;
+      state.tpPrice = null;
+      state.slPrice = null;
+      onTpSlInputChange();
       updateUI();
       drawChart();
     }
@@ -1715,6 +1818,9 @@
       state.posQty = 0;
       state.entryPrice = 0;
       state.usedMargin = 0;
+      state.tpPrice = null;
+      state.slPrice = null;
+      onTpSlInputChange();
       updateUI();
       drawChart();
       alert(`價格觸及強平價 $${fmtPrice(liqPrice)}，倉位已遭強制平倉！`);
@@ -1727,7 +1833,10 @@
       state.posQty = 0;
       state.entryPrice = 0;
       state.usedMargin = 0;
+      state.tpPrice = null;
+      state.slPrice = null;
       document.getElementById('tradeLogBody').innerHTML = '';
+      onTpSlInputChange();
       updateUI();
       drawChart();
     }
@@ -1777,7 +1886,6 @@
       document.getElementById('roll25').disabled = !canRoll;
       document.getElementById('roll50').disabled = !canRoll;
       document.getElementById('roll100').disabled = !canRoll;
-      renderHint();
     }
 
     function addLog(action, side, price, qty, margin, fee, realized) {
@@ -1803,7 +1911,7 @@
     function updateLevLabel() {
       state.leverage = parseInt(document.getElementById('levRange').value, 10);
       document.getElementById('levLabel').textContent = `${state.leverage}x`;
-      renderHint();
+      onTpSlInputChange();
     }
 
     function setLev(v) {
@@ -1816,6 +1924,7 @@
       document.getElementById('marginPctLabel').textContent = `${pct}%`;
       document.querySelectorAll('#marginPctBtns button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+      onTpSlInputChange();
     }
 
     resizeCanvas();
