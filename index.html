@@ -468,7 +468,8 @@
         <div class="chart-toolbar">
           <div class="ema-legend">
             <span><strong style="color:#ff3b30;">━</strong> EMA 20</span>
-            <span><strong style="color:#2997ff;">━</strong> SMA 20</span>
+            <span id="legendSma20"><strong style="color:#2997ff;">━</strong> SMA 20</span>
+            <span id="legendCci20" style="display:none;"><strong style="color:#2997ff;">━</strong> 下方 CCI(20) 副圖 (+100 / 0 / -100)</span>
             <span id="legendStratTag" style="display:none;color:var(--yellow);font-weight:600;">● 盤面策略圖層已開啟</span>
             <span><strong style="color:#ffd60a;">---</strong> 均價</span>
             <span><strong style="color:#00c853;">---</strong> 止盈 TP</span>
@@ -510,6 +511,7 @@
             <option value="EMA_DIR">策略 1：EMA 20 / SMA 20 均線方向</option>
             <option value="POI">策略 2：POI 供需訂單塊（點擊顯示）</option>
             <option value="ICT_SMC">策略 3：ICT + SMC（流動性掃蕩與結構轉變）</option>
+            <option value="CCI_EMA20">策略 4：CCI(20) + EMA20 順勢回調狙擊</option>
           </select>
           <div class="strat-status" id="stratStatusText">目前未啟用策略圖層，盤面保持純淨。</div>
           <div style="font-size:12px;color:var(--muted);" id="stratDetailText">
@@ -893,6 +895,24 @@
       return res;
     }
 
+    function calcCCIArray(candles, period = 20) {
+      const tp = candles.map(c => (c.high + c.low + c.close) / 3);
+      const res = [];
+      for (let i = 0; i < candles.length; i++) {
+        const start = Math.max(0, i - period + 1);
+        const count = i - start + 1;
+        let sum = 0;
+        for (let j = start; j <= i; j++) sum += tp[j];
+        const smaTp = sum / count;
+        let devSum = 0;
+        for (let j = start; j <= i; j++) devSum += Math.abs(tp[j] - smaTp);
+        const meanDev = devSum / count;
+        const cci = meanDev === 0 ? 0 : (tp[i] - smaTp) / (0.015 * meanDev);
+        res.push(cci);
+      }
+      return res;
+    }
+
     function formatTime(unixSec) {
       const d = new Date(unixSec * 1000);
       const pad = n => String(n).padStart(2, '0');
@@ -964,6 +984,28 @@
       const sweptHigh = last.high > swingHigh && last.close < swingHigh;
       const sweptLow = last.low < swingLow && last.close > swingLow;
 
+      // Strategy 4: CCI(20) + EMA 20 Pullback & Trend Continuation
+      const cci20 = calcCCIArray(candles, 20);
+      const cciSignals = [];
+      for (let i = 2; i < len; i++) {
+        const c = candles[i];
+        const prevCci = cci20[i - 1];
+        const currCci = cci20[i];
+        const eNow = ema20[i];
+        const ePrev = ema20[i - 1];
+        const emaSlopeUp = eNow > ePrev;
+        const emaSlopeDown = eNow < ePrev;
+
+        // Long: Price above/reclaiming EMA20 with rising EMA20, and CCI crosses up from <= -100 (or crosses above 0 after dip)
+        if (c.close > eNow && emaSlopeUp && prevCci <= -100 && currCci > -100) {
+          cciSignals.push({ idx: i, type: 'LONG', price: c.low, cci: currCci, label: 'CCI+EMA多' });
+        } else if (c.close < eNow && emaSlopeDown && prevCci >= 100 && currCci < 100) {
+          cciSignals.push({ idx: i, type: 'SHORT', price: c.high, cci: currCci, label: 'CCI+EMA空' });
+        }
+      }
+      const lastCci = cci20[len - 1];
+      const prevCciLast = cci20[len - 2];
+
       return {
         emaSignals: emaSignals.slice(-4),
         isBullTrend,
@@ -976,14 +1018,23 @@
         swingLow,
         swingLowIdx,
         sweptHigh,
-        sweptLow
+        sweptLow,
+        cci20,
+        lastCci,
+        prevCciLast,
+        cciSignals: cciSignals.slice(-6)
       };
     }
 
     function onSelectStrategy() {
       state.activeStrategy = document.getElementById('strategySelect').value;
+      const isCci = state.activeStrategy === 'CCI_EMA20';
       const tag = document.getElementById('legendStratTag');
-      tag.style.display = state.activeStrategy === 'NONE' ? 'none' : 'inline';
+      const smaLeg = document.getElementById('legendSma20');
+      const cciLeg = document.getElementById('legendCci20');
+      if (tag) tag.style.display = state.activeStrategy === 'NONE' ? 'none' : 'inline';
+      if (smaLeg) smaLeg.style.display = isCci ? 'none' : 'inline';
+      if (cciLeg) cciLeg.style.display = isCci ? 'inline' : 'none';
       updateStrategySidebar();
       drawChart();
     }
@@ -1039,6 +1090,23 @@
           statusEl.style.color = cssVar('--yellow');
         }
         detailEl.textContent = `盤面已標出近期前高 (${fmtPrice(res.swingHigh)}) 與前低 (${fmtPrice(res.swingLow)}) 流動性水平線。`;
+      } else if (strat === 'CCI_EMA20') {
+        const aboveEma = all[all.length - 1].close > res.e20;
+        const cciVal = res.lastCci.toFixed(1);
+        if (aboveEma && res.lastCci > -100 && res.prevCciLast <= -100) {
+          statusEl.textContent = `觸發多頭訊號：站上 EMA20 且 CCI(${cciVal}) 自超賣區(-100)向上突破！`;
+          statusEl.style.color = cssVar('--green');
+        } else if (!aboveEma && res.lastCci < 100 && res.prevCciLast >= 100) {
+          statusEl.textContent = `觸發空頭訊號：跌破 EMA20 且 CCI(${cciVal}) 自超買區(+100)向下跌破！`;
+          statusEl.style.color = cssVar('--red');
+        } else if (aboveEma) {
+          statusEl.textContent = `多頭趨勢監控中：現價位於 EMA20 上方 ｜ 當前 CCI(20) = ${cciVal}`;
+          statusEl.style.color = cssVar('--green');
+        } else {
+          statusEl.textContent = `空頭趨勢監控中：現價位於 EMA20 下方 ｜ 當前 CCI(20) = ${cciVal}`;
+          statusEl.style.color = cssVar('--red');
+        }
+        detailEl.textContent = `主圖僅顯示 EMA 20 單一均線；下方已開啟獨立 CCI(20) 指標副圖（含 +100 / 0 / -100 基準線與淡藍通道）。`;
       }
     }
 
@@ -1169,8 +1237,10 @@
       const all = state.visibleCandles;
       if (!all || !all.length) return;
 
+      const isCciMode = state.activeStrategy === 'CCI_EMA20';
       const ema20All = calcEMAArray(all, 20);
       const sma20All = calcSMAArray(all, 20);
+      const cci20All = isCciMode ? calcCCIArray(all, 20) : null;
 
       const showCount = Math.min(state.viewCount, all.length);
       const maxOffset = Math.max(0, all.length - showCount);
@@ -1181,18 +1251,27 @@
       const candles = all.slice(startIdx, endIdx);
       const ema20 = ema20All.slice(startIdx, endIdx);
       const sma20 = sma20All.slice(startIdx, endIdx);
+      const cci20 = isCciMode ? cci20All.slice(startIdx, endIdx) : null;
       const stratRes = state.activeStrategy !== 'NONE'
         ? analyzeStrategies(candles, ema20, sma20)
         : null;
 
-      const padL = 14, padR = 96, padT = 26, padB = 28;
+      const padL = 14, padR = 96, padT = 26, padB = 26;
+      const subGap = isCciMode ? 10 : 0;
+      const cciH = isCciMode ? Math.max(115, Math.round((H - padT - padB) * 0.25)) : 0;
       const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
+      const plotH = H - padT - padB - cciH - subGap;
+      const mainBottomY = padT + plotH;
 
       let minP = Infinity, maxP = -Infinity;
       candles.forEach((c, i) => {
-        minP = Math.min(minP, c.low, ema20[i], sma20[i]);
-        maxP = Math.max(maxP, c.high, ema20[i], sma20[i]);
+        if (isCciMode) {
+          minP = Math.min(minP, c.low, ema20[i]);
+          maxP = Math.max(maxP, c.high, ema20[i]);
+        } else {
+          minP = Math.min(minP, c.low, ema20[i], sma20[i]);
+          maxP = Math.max(maxP, c.high, ema20[i], sma20[i]);
+        }
       });
 
       const hasPosOnCurrentSym = state.posSide && state.posSymbol === state.symbol && state.entryPrice > 0;
@@ -1232,7 +1311,7 @@
       ctx.font = '11px monospace';
       ctx.textAlign = 'left';
 
-      const gridRows = 6;
+      const gridRows = isCciMode ? 5 : 6;
       for (let r = 0; r <= gridRows; r++) {
         const y = padT + (plotH / gridRows) * r;
         const p = yToPrice(y);
@@ -1247,7 +1326,7 @@
       const timeStep = Math.max(8, Math.floor(candles.length / 6));
       for (let i = 0; i < candles.length; i += timeStep) {
         const x = padL + i * stepX + stepX / 2;
-        ctx.fillText(formatTime(candles[i].time), x, H - 8);
+        ctx.fillText(formatTime(candles[i].time), x, H - 7);
       }
 
       if (stratRes && state.activeStrategy === 'POI') {
@@ -1255,7 +1334,7 @@
           const xStart = padL + z.startIndex * stepX;
           const xEnd = W - padR;
           const yTop = Math.max(padT, priceToY(z.top));
-          const yBot = Math.min(H - padB, priceToY(z.bottom));
+          const yBot = Math.min(mainBottomY, priceToY(z.bottom));
           if (yBot <= yTop) return;
 
           const isBull = z.type === 'BULL';
@@ -1309,7 +1388,9 @@
         });
         ctx.stroke();
       }
-      drawLine(sma20, '#2997ff', 1.65);
+      if (!isCciMode) {
+        drawLine(sma20, '#2997ff', 1.65);
+      }
       drawLine(ema20, '#ff3b30', 1.75);
 
       const bodyW = Math.max(2.5, stepX * 0.64);
@@ -1344,9 +1425,20 @@
         });
       }
 
+      if (stratRes && isCciMode) {
+        stratRes.cciSignals.forEach(sig => {
+          const x = padL + sig.idx * stepX + stepX / 2;
+          const y = priceToY(sig.price) + (sig.type === 'LONG' ? 18 : -12);
+          ctx.fillStyle = sig.type === 'LONG' ? '#00c853' : '#ff3b30';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(sig.type === 'LONG' ? '▲CCI多' : '▼CCI空', x, y);
+        });
+      }
+
       const usedLabelYs = [];
       function placeLabelY(rawY) {
-        let y = Math.min(H - padB - 9, Math.max(padT + 9, rawY));
+        let y = Math.min(mainBottomY - 9, Math.max(padT + 9, rawY));
         for (let k = 0; k < 10; k++) {
           const collide = usedLabelYs.some(uy => Math.abs(uy - y) < 18);
           if (!collide) break;
@@ -1399,7 +1491,9 @@
       }
 
       drawRightAxisPill(lastEma20, '#ff3b30', '#ffffff');
-      drawRightAxisPill(lastSma20, '#2997ff', '#ffffff');
+      if (!isCciMode) {
+        drawRightAxisPill(lastSma20, '#2997ff', '#ffffff');
+      }
 
       const activeIdx = (state.hoverX !== null && state.hoverX >= padL && state.hoverX <= W - padR)
         ? Math.min(candles.length - 1, Math.max(0, Math.floor((state.hoverX - padL) / stepX)))
@@ -1408,8 +1502,107 @@
       const hudEma = ema20[activeIdx];
       const hudSma = sma20[activeIdx];
 
+      // Dedicated Bottom CCI(20) Indicator Sub-Pane (TradingView Style)
+      const cciTopY = mainBottomY + subGap;
+      const cciBotY = H - padB;
+      if (isCciMode && cci20 && cci20.length) {
+        let minCci = -220, maxCci = 220;
+        cci20.forEach(v => {
+          if (v < minCci) minCci = Math.floor(v / 50) * 50 - 20;
+          if (v > maxCci) maxCci = Math.ceil(v / 50) * 50 + 20;
+        });
+        const cciToY = v => cciTopY + ((maxCci - v) / (maxCci - minCci)) * (cciBotY - cciTopY);
+
+        // Separator & border
+        ctx.strokeStyle = cssVar('--border');
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, cciTopY);
+        ctx.lineTo(W - padR, cciTopY);
+        ctx.stroke();
+
+        // Shaded +100 to -100 band (matching TradingView CCI style)
+        const yPlus100 = cciToY(100);
+        const yZero = cciToY(0);
+        const yMinus100 = cciToY(-100);
+        ctx.fillStyle = state.theme === 'dark'
+          ? 'rgba(41, 151, 255, 0.10)'
+          : 'rgba(37, 99, 235, 0.08)';
+        ctx.fillRect(padL, yPlus100, plotW, yMinus100 - yPlus100);
+
+        // Dashed reference lines (+100, 0, -100) + right axis scale labels
+        const levels = [
+          { val: 200, dash: [2, 3], showLabel: true },
+          { val: 100, dash: [4, 4], showLabel: true },
+          { val: 0, dash: [3, 3], showLabel: true },
+          { val: -100, dash: [4, 4], showLabel: true },
+          { val: -200, dash: [2, 3], showLabel: true }
+        ];
+        ctx.font = '10.5px monospace';
+        ctx.textAlign = 'left';
+        levels.forEach(lv => {
+          if (lv.val > maxCci || lv.val < minCci) return;
+          const yLv = cciToY(lv.val);
+          ctx.save();
+          ctx.strokeStyle = lv.val === 0
+            ? (state.theme === 'dark' ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.25)')
+            : cssVar('--grid-line');
+          ctx.setLineDash(lv.dash);
+          ctx.beginPath();
+          ctx.moveTo(padL, yLv);
+          ctx.lineTo(W - padR, yLv);
+          ctx.stroke();
+          ctx.restore();
+
+          if (lv.showLabel) {
+            ctx.fillStyle = cssVar('--axis-text');
+            ctx.fillText(lv.val.toFixed(2), W - padR + 6, yLv + 3.5);
+          }
+        });
+
+        // Draw CCI(20) curve
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, cciTopY, plotW, cciBotY - cciTopY);
+        ctx.clip();
+
+        ctx.strokeStyle = '#2997ff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        cci20.forEach((v, i) => {
+          const x = padL + i * stepX + stepX / 2;
+          const y = cciToY(v);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // Right-axis pill for current CCI value
+        const lastCciVal = cci20[cci20.length - 1];
+        const yLastCci = Math.min(cciBotY - 8, Math.max(cciTopY + 8, cciToY(lastCciVal)));
+        ctx.fillStyle = '#2997ff';
+        ctx.fillRect(W - padR + 2, yLastCci - 8, padR - 4, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10.5px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(lastCciVal.toFixed(2), W - padR + 5, yLastCci + 3.5);
+
+        // Top-left label inside CCI sub-pane
+        const activeCci = cci20[activeIdx];
+        ctx.fillStyle = cssVar('--hud-bg');
+        ctx.fillRect(padL + 4, cciTopY + 3, 175, 18);
+        ctx.font = 'bold 11.5px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = cssVar('--text');
+        ctx.fillText('CCI 20 hlc3 ', padL + 8, cciTopY + 15);
+        ctx.fillStyle = '#2997ff';
+        ctx.fillText(activeCci.toFixed(2), padL + 95, cciTopY + 15);
+      }
+
+      // Main chart top-left HUD
       ctx.fillStyle = cssVar('--hud-bg');
-      ctx.fillRect(padL + 4, padT + 2, 470, 42);
+      ctx.fillRect(padL + 4, padT + 2, isCciMode ? 430 : 450, 42);
       ctx.font = '12px monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = cssVar('--text');
@@ -1420,9 +1613,12 @@
       );
       ctx.fillStyle = '#ff3b30';
       ctx.fillText(`EMA 20: ${fmtPrice(hudEma)}`, padL + 10, padT + 36);
-      ctx.fillStyle = '#2997ff';
-      ctx.fillText(`SMA 20: ${fmtPrice(hudSma)}`, padL + 175, padT + 36);
+      if (!isCciMode) {
+        ctx.fillStyle = '#2997ff';
+        ctx.fillText(`SMA 20: ${fmtPrice(hudSma)}`, padL + 175, padT + 36);
+      }
 
+      // Crosshair spanning main chart + CCI sub-pane
       if (state.hoverX !== null && state.hoverY !== null &&
           state.hoverX >= padL && state.hoverX <= W - padR &&
           state.hoverY >= padT && state.hoverY <= H - padB) {
