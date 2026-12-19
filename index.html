@@ -512,6 +512,7 @@
             <option value="POI">策略 2：POI 供需訂單塊（點擊顯示）</option>
             <option value="ICT_SMC">策略 3：ICT + SMC（流動性掃蕩與結構轉變）</option>
             <option value="CCI_EMA20">策略 4：CCI(20) + EMA20 順勢回調狙擊</option>
+            <option value="FIB_V13">策略 5：聰哥斐波那契 V13（共振區＋趨勢線）</option>
           </select>
           <div class="strat-status" id="stratStatusText">目前未啟用策略圖層，盤面保持純淨。</div>
           <div style="font-size:12px;color:var(--muted);" id="stratDetailText">
@@ -984,7 +985,6 @@
       const sweptHigh = last.high > swingHigh && last.close < swingHigh;
       const sweptLow = last.low < swingLow && last.close > swingLow;
 
-      // Strategy 4: CCI(20) + EMA 20 Pullback & Trend Continuation
       const cci20 = calcCCIArray(candles, 20);
       const cciSignals = [];
       for (let i = 2; i < len; i++) {
@@ -996,7 +996,6 @@
         const emaSlopeUp = eNow > ePrev;
         const emaSlopeDown = eNow < ePrev;
 
-        // Long: Price above/reclaiming EMA20 with rising EMA20, and CCI crosses up from <= -100 (or crosses above 0 after dip)
         if (c.close > eNow && emaSlopeUp && prevCci <= -100 && currCci > -100) {
           cciSignals.push({ idx: i, type: 'LONG', price: c.low, cci: currCci, label: 'CCI+EMA多' });
         } else if (c.close < eNow && emaSlopeDown && prevCci >= 100 && currCci < 100) {
@@ -1029,11 +1028,12 @@
     function onSelectStrategy() {
       state.activeStrategy = document.getElementById('strategySelect').value;
       const isCci = state.activeStrategy === 'CCI_EMA20';
+      const isFib = state.activeStrategy === 'FIB_V13';
       const tag = document.getElementById('legendStratTag');
       const smaLeg = document.getElementById('legendSma20');
       const cciLeg = document.getElementById('legendCci20');
       if (tag) tag.style.display = state.activeStrategy === 'NONE' ? 'none' : 'inline';
-      if (smaLeg) smaLeg.style.display = isCci ? 'none' : 'inline';
+      if (smaLeg) smaLeg.style.display = (isCci || isFib) ? 'none' : 'inline';
       if (cciLeg) cciLeg.style.display = isCci ? 'inline' : 'none';
       updateStrategySidebar();
       drawChart();
@@ -1107,6 +1107,14 @@
           statusEl.style.color = cssVar('--red');
         }
         detailEl.textContent = `主圖僅顯示 EMA 20 單一均線；下方已開啟獨立 CCI(20) 指標副圖（含 +100 / 0 / -100 基準線與淡藍通道）。`;
+      } else if (strat === 'FIB_V13') {
+        const fib = analyzeFibV13(all, ema20All);
+        if (!fib) return;
+        const supTxt = fib.bestSup ? `${fib.bestSup.stars} 支撐 ${fmtPrice(fib.bestSup.lo)}～${fmtPrice(fib.bestSup.hi)}` : '無';
+        const resTxt = fib.bestRes ? `${fib.bestRes.stars} 壓力 ${fmtPrice(fib.bestRes.lo)}～${fmtPrice(fib.bestRes.hi)}` : '無';
+        statusEl.textContent = `${fib.isBull ? '多頭結構段' : '空頭結構段'} ${fmtPrice(fib.A)} → ${fmtPrice(fib.B)} ｜ 共振 ${fib.zones.length} 區`;
+        statusEl.style.color = fib.isBull ? cssVar('--green') : cssVar('--red');
+        detailEl.textContent = `精華線 0/0.5/0.618/1、擴展 1.272/1.382/1.5、大段 2/2.618、自動趨勢線與共振區（${supTxt} ｜ ${resTxt}）。`;
       }
     }
 
@@ -1228,6 +1236,187 @@
       drawChart();
     }
 
+    function calcSwingPivots(candles, len = 5, maxCount = 8) {
+      const highs = [];
+      const lows = [];
+      for (let i = len; i < candles.length - len; i++) {
+        let isH = true, isL = true;
+        for (let k = i - len; k <= i + len; k++) {
+          if (k === i) continue;
+          if (candles[k].high >= candles[i].high) isH = false;
+          if (candles[k].low <= candles[i].low) isL = false;
+        }
+        if (isH) highs.push({ idx: i, time: candles[i].time, price: candles[i].high });
+        if (isL) lows.push({ idx: i, time: candles[i].time, price: candles[i].low });
+      }
+      return {
+        highs: highs.slice(-maxCount),
+        lows: lows.slice(-maxCount)
+      };
+    }
+
+    function calcTrendLinesV13(candles, len = 5, maxPivots = 8, atrTolMult = 0.3) {
+      const { highs, lows } = calcSwingPivots(candles, len, maxPivots);
+      let atrSum = 0, atrCnt = 0;
+      for (let i = Math.max(1, candles.length - 14); i < candles.length; i++) {
+        const tr = Math.max(
+          candles[i].high - candles[i].low,
+          Math.abs(candles[i].high - candles[i - 1].close),
+          Math.abs(candles[i].low - candles[i - 1].close)
+        );
+        atrSum += tr;
+        atrCnt++;
+      }
+      const atr = atrCnt > 0 ? atrSum / atrCnt : 1;
+
+      let upLine = null;
+      if (lows.length >= 2) {
+        outerUp: for (let j = lows.length - 1; j >= 1; j--) {
+          for (let i = j - 1; i >= 0; i--) {
+            const p1 = lows[i], p2 = lows[j];
+            if (p2.price > p1.price && p2.idx > p1.idx) {
+              const sl = (p2.price - p1.price) / (p2.idx - p1.idx);
+              let ok = true;
+              for (let k = p1.idx + 1; k < p2.idx; k++) {
+                if (candles[k].close < p1.price + sl * (k - p1.idx)) { ok = false; break; }
+              }
+              if (ok) {
+                let touches = 2, broken = false, brkIdx = null;
+                for (let k = p2.idx + 1; k < candles.length; k++) {
+                  const yv = p1.price + sl * (k - p1.idx);
+                  if (Math.abs(candles[k].low - yv) <= atr * atrTolMult) touches++;
+                  if (!broken && candles[k].close < yv) { broken = true; brkIdx = k; }
+                }
+                const lastIdx = candles.length - 1;
+                upLine = {
+                  x1: p1.idx, y1: p1.price, sl,
+                  nowPrice: p1.price + sl * (lastIdx - p1.idx),
+                  touches, broken, brkIdx
+                };
+                break outerUp;
+              }
+            }
+          }
+        }
+      }
+
+      let dnLine = null;
+      if (highs.length >= 2) {
+        outerDn: for (let j = highs.length - 1; j >= 1; j--) {
+          for (let i = j - 1; i >= 0; i--) {
+            const p1 = highs[i], p2 = highs[j];
+            if (p2.price < p1.price && p2.idx > p1.idx) {
+              const sl = (p2.price - p1.price) / (p2.idx - p1.idx);
+              let ok = true;
+              for (let k = p1.idx + 1; k < p2.idx; k++) {
+                if (candles[k].close > p1.price + sl * (k - p1.idx)) { ok = false; break; }
+              }
+              if (ok) {
+                let touches = 2, broken = false, brkIdx = null;
+                for (let k = p2.idx + 1; k < candles.length; k++) {
+                  const yv = p1.price + sl * (k - p1.idx);
+                  if (Math.abs(candles[k].high - yv) <= atr * atrTolMult) touches++;
+                  if (!broken && candles[k].close > yv) { broken = true; brkIdx = k; }
+                }
+                const lastIdx = candles.length - 1;
+                dnLine = {
+                  x1: p1.idx, y1: p1.price, sl,
+                  nowPrice: p1.price + sl * (lastIdx - p1.idx),
+                  touches, broken, brkIdx
+                };
+                break outerDn;
+              }
+            }
+          }
+        }
+      }
+
+      return { upLine, dnLine, highs, lows };
+    }
+
+    function analyzeFibV13(candles, ema20) {
+      const len = candles.length;
+      if (len < 20) return null;
+      const last = candles[len - 1];
+      const e20 = ema20[len - 1];
+      const lookback = Math.min(80, len);
+      const startIdx = len - lookback;
+
+      let lowP = Infinity, lowIdx = startIdx;
+      let highP = -Infinity, highIdx = startIdx;
+      for (let i = startIdx; i < len; i++) {
+        if (candles[i].low < lowP) { lowP = candles[i].low; lowIdx = i; }
+        if (candles[i].high > highP) { highP = candles[i].high; highIdx = i; }
+      }
+
+      const isBull = lowIdx < highIdx;
+      const A = isBull ? lowP : highP;
+      const B = isBull ? highP : lowP;
+      const aIdx = isBull ? lowIdx : highIdx;
+      const bIdx = isBull ? highIdx : lowIdx;
+      const R = B - A;
+
+      const levels = [
+        { ratio: 0,     label: '0',     price: A },
+        { ratio: 0.5,   label: '0.5',   price: A + 0.5 * R },
+        { ratio: 0.618, label: '0.618', price: A + 0.618 * R },
+        { ratio: 1,     label: '1',     price: B },
+        { ratio: 1.272, label: '1.272', price: A + 1.272 * R },
+        { ratio: 1.382, label: '1.382', price: A + 1.382 * R },
+        { ratio: 1.5,   label: '1.5',   price: A + 1.5 * R },
+        { ratio: 2.0,   label: '2.0',   price: A + 2.0 * R },
+        { ratio: 2.618, label: '2.618', price: A + 2.618 * R }
+      ];
+
+      const tl = calcTrendLinesV13(candles, 5, 8, 0.3);
+      const anchors = [];
+      anchors.push({ price: A, src: 'Fib0' });
+      anchors.push({ price: B, src: 'Fib1' });
+      anchors.push({ price: e20, src: 'EMA20' });
+      tl.highs.slice(-4).forEach(h => anchors.push({ price: h.price, src: '前高' }));
+      tl.lows.slice(-4).forEach(l => anchors.push({ price: l.price, src: '前低' }));
+      [0.5, 0.618, 1.272, 1.5, 2.0].forEach(r => anchors.push({ price: A + r * R, src: `Fib${r}` }));
+
+      const tolPct = 0.003;
+      const zones = [];
+      const sorted = anchors.filter(x => x.price > 0 && Math.abs(x.price - last.close) / last.close <= 0.15)
+        .sort((x, y) => x.price - y.price);
+      let i = 0;
+      while (i < sorted.length) {
+        const lo = sorted[i].price;
+        let hi = lo;
+        const srcs = [sorted[i].src];
+        let j = i + 1;
+        while (j < sorted.length && (sorted[j].price - lo) / lo <= tolPct) {
+          hi = sorted[j].price;
+          if (!srcs.includes(sorted[j].src)) srcs.push(sorted[j].src);
+          j++;
+        }
+        if (srcs.length >= 2) {
+          const mid = (lo + hi) / 2;
+          zones.push({
+            lo, hi, mid,
+            isSup: mid < last.close,
+            stars: srcs.length >= 3 ? '★★★' : '★★',
+            srcs
+          });
+        }
+        i = j;
+      }
+      zones.sort((a, b) => Math.abs(a.mid - last.close) - Math.abs(b.mid - last.close));
+
+      const bestSup = zones.find(z => z.isSup) || null;
+      const bestRes = zones.find(z => !z.isSup) || null;
+
+      return {
+        isBull, A, B, aIdx, bIdx, R, levels,
+        zones: zones.slice(0, 5),
+        bestSup, bestRes,
+        upLine: tl.upLine,
+        dnLine: tl.dnLine
+      };
+    }
+
     function drawChart() {
       const rect = wrap.getBoundingClientRect();
       const W = rect.width;
@@ -1238,6 +1427,7 @@
       if (!all || !all.length) return;
 
       const isCciMode = state.activeStrategy === 'CCI_EMA20';
+      const isFibMode = state.activeStrategy === 'FIB_V13';
       const ema20All = calcEMAArray(all, 20);
       const sma20All = calcSMAArray(all, 20);
       const cci20All = isCciMode ? calcCCIArray(all, 20) : null;
@@ -1388,7 +1578,7 @@
         });
         ctx.stroke();
       }
-      if (!isCciMode) {
+      if (!isCciMode && !isFibMode) {
         drawLine(sma20, '#2997ff', 1.65);
       }
       drawLine(ema20, '#ff3b30', 1.75);
@@ -1491,7 +1681,7 @@
       }
 
       drawRightAxisPill(lastEma20, '#ff3b30', '#ffffff');
-      if (!isCciMode) {
+      if (!isCciMode && !isFibMode) {
         drawRightAxisPill(lastSma20, '#2997ff', '#ffffff');
       }
 
@@ -1502,7 +1692,6 @@
       const hudEma = ema20[activeIdx];
       const hudSma = sma20[activeIdx];
 
-      // Dedicated Bottom CCI(20) Indicator Sub-Pane (TradingView Style)
       const cciTopY = mainBottomY + subGap;
       const cciBotY = H - padB;
       if (isCciMode && cci20 && cci20.length) {
@@ -1513,7 +1702,6 @@
         });
         const cciToY = v => cciTopY + ((maxCci - v) / (maxCci - minCci)) * (cciBotY - cciTopY);
 
-        // Separator & border
         ctx.strokeStyle = cssVar('--border');
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -1521,16 +1709,13 @@
         ctx.lineTo(W - padR, cciTopY);
         ctx.stroke();
 
-        // Shaded +100 to -100 band (matching TradingView CCI style)
         const yPlus100 = cciToY(100);
-        const yZero = cciToY(0);
         const yMinus100 = cciToY(-100);
         ctx.fillStyle = state.theme === 'dark'
           ? 'rgba(41, 151, 255, 0.10)'
           : 'rgba(37, 99, 235, 0.08)';
         ctx.fillRect(padL, yPlus100, plotW, yMinus100 - yPlus100);
 
-        // Dashed reference lines (+100, 0, -100) + right axis scale labels
         const levels = [
           { val: 200, dash: [2, 3], showLabel: true },
           { val: 100, dash: [4, 4], showLabel: true },
@@ -1560,7 +1745,6 @@
           }
         });
 
-        // Draw CCI(20) curve
         ctx.save();
         ctx.beginPath();
         ctx.rect(padL, cciTopY, plotW, cciBotY - cciTopY);
@@ -1578,7 +1762,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Right-axis pill for current CCI value
         const lastCciVal = cci20[cci20.length - 1];
         const yLastCci = Math.min(cciBotY - 8, Math.max(cciTopY + 8, cciToY(lastCciVal)));
         ctx.fillStyle = '#2997ff';
@@ -1588,7 +1771,6 @@
         ctx.textAlign = 'left';
         ctx.fillText(lastCciVal.toFixed(2), W - padR + 5, yLastCci + 3.5);
 
-        // Top-left label inside CCI sub-pane
         const activeCci = cci20[activeIdx];
         ctx.fillStyle = cssVar('--hud-bg');
         ctx.fillRect(padL + 4, cciTopY + 3, 175, 18);
@@ -1600,7 +1782,86 @@
         ctx.fillText(activeCci.toFixed(2), padL + 95, cciTopY + 15);
       }
 
-      // Main chart top-left HUD
+      if (isFibMode) {
+        const fib = analyzeFibV13(all, ema20All);
+        if (fib) {
+          const xRight = W - padR;
+          const xZoneLeft = Math.max(padL, xRight - Math.min(plotW * 0.45, stepX * 35));
+
+          fib.zones.forEach(z => {
+            const yTop = priceToY(Math.max(z.lo, z.hi));
+            const yBot = priceToY(Math.min(z.lo, z.hi));
+            if (yBot < padT || yTop > mainBottomY) return;
+            const cTop = Math.max(padT, yTop);
+            const cBot = Math.min(mainBottomY, yBot);
+            const hBox = Math.max(6, cBot - cTop);
+            const isStrong = z.stars === '★★★';
+            ctx.fillStyle = z.isSup
+              ? (isStrong ? 'rgba(0, 200, 83, 0.22)' : 'rgba(0, 200, 83, 0.12)')
+              : (isStrong ? 'rgba(255, 59, 48, 0.22)' : 'rgba(255, 59, 48, 0.12)');
+            ctx.fillRect(xZoneLeft, cTop, xRight - xZoneLeft, hBox);
+            ctx.strokeStyle = z.isSup ? '#00c853' : '#ff3b30';
+            ctx.lineWidth = isStrong ? 2 : 1;
+            ctx.strokeRect(xZoneLeft, cTop, xRight - xZoneLeft, hBox);
+
+            ctx.fillStyle = z.isSup ? '#00c853' : '#ff3b30';
+            ctx.font = 'bold 10.5px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${z.stars} ${z.isSup ? '支撐' : '壓力'} (${z.srcs.join('+')})`, xRight - 6, cTop + 11);
+          });
+
+          fib.levels.forEach(lv => {
+            if (lv.price < minP || lv.price > maxP) return;
+            const y = priceToY(lv.price);
+            const isKey = lv.ratio === 0.5 || lv.ratio === 0.618 || lv.ratio === 1.5;
+            ctx.save();
+            ctx.strokeStyle = isKey ? 'rgba(255, 214, 10, 0.65)' : 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = isKey ? 1.3 : 1;
+            ctx.setLineDash(lv.ratio >= 2 ? [5, 4] : [2, 3]);
+            ctx.beginPath();
+            ctx.moveTo(padL, y);
+            ctx.lineTo(xRight, y);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = isKey ? '#ffd60a' : cssVar('--axis-text');
+            ctx.font = '10px monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Fib ${lv.label} (${fmtPrice(lv.price)})`, padL + 6, y - 3);
+          });
+
+          const drawTL = (tlObj, color, name) => {
+            if (!tlObj) return;
+            const x1 = padL + (tlObj.x1 - startIdx) * stepX + stepX / 2;
+            const p1 = tlObj.y1 + tlObj.sl * (startIdx - tlObj.x1);
+            const x2 = xRight;
+            const p2 = tlObj.y1 + tlObj.sl * (endIdx - 1 - tlObj.x1);
+            if (x2 < padL) return;
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = tlObj.broken ? 1.2 : 2.1;
+            ctx.setLineDash(tlObj.broken ? [4, 4] : []);
+            ctx.beginPath();
+            ctx.moveTo(Math.max(padL, x1), priceToY(x1 < padL ? p1 : tlObj.y1));
+            ctx.lineTo(x2, priceToY(p2));
+            ctx.stroke();
+            ctx.restore();
+
+            const yLbl = Math.min(mainBottomY - 8, Math.max(padT + 12, priceToY(p2)));
+            ctx.fillStyle = color;
+            ctx.font = 'bold 10.5px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(
+              tlObj.broken ? `${name} 已跌破/突破` : `${name} 觸碰${tlObj.touches}次`,
+              xRight - 6,
+              yLbl - 4
+            );
+          };
+          drawTL(fib.upLine, '#00c853', '上升趨勢線');
+          drawTL(fib.dnLine, '#ff3b30', '下降趨勢線');
+        }
+      }
+
       ctx.fillStyle = cssVar('--hud-bg');
       ctx.fillRect(padL + 4, padT + 2, isCciMode ? 430 : 450, 42);
       ctx.font = '12px monospace';
@@ -1613,12 +1874,11 @@
       );
       ctx.fillStyle = '#ff3b30';
       ctx.fillText(`EMA 20: ${fmtPrice(hudEma)}`, padL + 10, padT + 36);
-      if (!isCciMode) {
+      if (!isCciMode && !isFibMode) {
         ctx.fillStyle = '#2997ff';
         ctx.fillText(`SMA 20: ${fmtPrice(hudSma)}`, padL + 175, padT + 36);
       }
 
-      // Crosshair spanning main chart + CCI sub-pane
       if (state.hoverX !== null && state.hoverY !== null &&
           state.hoverX >= padL && state.hoverX <= W - padR &&
           state.hoverY >= padT && state.hoverY <= H - padB) {
